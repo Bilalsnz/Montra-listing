@@ -10,6 +10,7 @@ export function confidenceForEvidence(evidence: Evidence): Confidence {
 
   if (
     evidence.sourceType === "onchain" &&
+    Boolean(evidence.verificationMethod) &&
     Boolean(evidence.transactionHash) &&
     typeof evidence.chainId === "number" &&
     typeof evidence.blockNumber === "number"
