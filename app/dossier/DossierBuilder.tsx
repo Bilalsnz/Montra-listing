@@ -65,7 +65,8 @@ function decode(value: string): Dossier | null {
 
 export default function DossierBuilder() {
   const [form, setForm] = useState<Dossier>(empty);
-  const [result, setResult] = useState<CheckResult | null>(null);\n  const [homeResult, setHomeResult] = useState<HomeCheckResult | null>(null);\n  const [homeNetwork, setHomeNetwork] = useState("ethereum");\n  const [homeError, setHomeError] = useState("");\n  const [homeChecking, setHomeChecking] = useState(false);
+  const [result, setResult] = useState<CheckResult | null>(null);
+  const [homeResult, setHomeResult] = useState<HomeCheckResult | null>(null);\n  const [homeNetwork, setHomeNetwork] = useState("ethereum");\n  const [homeError, setHomeError] = useState("");\n  const [homeChecking, setHomeChecking] = useState(false);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const [shareState, setShareState] = useState("");
@@ -211,7 +212,8 @@ export default function DossierBuilder() {
           <small>Checked {new Date(homeResult.checkedAt).toLocaleString()} · {homeResult.note}</small>
         </div>}
       </section>
-\n      <section className="dossier-warning"><span>01 / CLAIMS</span><h3>Project-provided data stays claimed.</h3><p>Names, token mappings, bridge routes, inventory plans, and market-maker arrangements are not independently verified by entering them here.</p></section>
+
+      <section className="dossier-warning"><span>01 / CLAIMS</span><h3>Project-provided data stays claimed.</h3><p>Names, token mappings, bridge routes, inventory plans, and market-maker arrangements are not independently verified by entering them here.</p></section>
       <section className="dossier-warning"><span>02 / LIMITS</span><h3>A contract is not a listing.</h3><p>Bytecode and ERC-20 reads do not prove token backing, ownership, official registry membership, approval, liquidity, or an open market.</p></section>
       <section className="dossier-warning"><span>03 / HANDOFF</span><h3>No approval implied.</h3><p>Use this dossier to organize public facts before contacting Montra through its official Listings channel.</p><a href="https://montraxyz.com/listings" target="_blank" rel="noreferrer">Official Montra Listings page ↗</a></section>
     </aside>
