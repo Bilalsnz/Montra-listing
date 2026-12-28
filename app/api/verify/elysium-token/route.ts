@@ -71,10 +71,19 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Optional ERC-20 metadata methods can revert independently on non-standard
+    // contracts. Preserve successful reads instead of failing the whole report.
+    const safeCall = async (data: string) => {
+      try {
+        return await rpc("eth_call", [{ to: address, data }, "latest"]);
+      } catch {
+        return null;
+      }
+    };
     const [symbolRaw, decimalsRaw, supplyRaw] = await Promise.all([
-      rpc("eth_call", [{ to: address, data: SELECTORS.symbol }, "latest"]),
-      rpc("eth_call", [{ to: address, data: SELECTORS.decimals }, "latest"]),
-      rpc("eth_call", [{ to: address, data: SELECTORS.totalSupply }, "latest"]),
+      safeCall(SELECTORS.symbol),
+      safeCall(SELECTORS.decimals),
+      safeCall(SELECTORS.totalSupply),
     ]);
 
     const decimalsHex = decimalsRaw as string | null;
