@@ -13,7 +13,7 @@ type CheckResult = {
   note: string;
 };
 
-type Dossier = {
+type HomeCheckResult = { network: string; chainId: number; address: string; contractFound: boolean; symbol?: string | null; decimals?: number | null; totalSupplyRaw?: string | null; checkedAt: string; note: string };\n\ntype Dossier = {
   projectName: string;
   website: string;
   homeChain: string;
@@ -63,7 +63,7 @@ function decode(value: string): Dossier | null {
 
 export default function DossierBuilder() {
   const [form, setForm] = useState<Dossier>(empty);
-  const [result, setResult] = useState<CheckResult | null>(null);
+  const [result, setResult] = useState<CheckResult | null>(null);\n  const [homeResult, setHomeResult] = useState<HomeCheckResult | null>(null);\n  const [homeNetwork, setHomeNetwork] = useState("ethereum");\n  const [homeError, setHomeError] = useState("");\n  const [homeChecking, setHomeChecking] = useState(false);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const [shareState, setShareState] = useState("");
@@ -80,7 +80,7 @@ export default function DossierBuilder() {
 
   function update(key: keyof Dossier, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
-    if (key === "elysiumToken") { setResult(null); setError(""); }
+    if (key === "elysiumToken") { setResult(null); setError(""); }\n    if (key === "homeToken") { setHomeResult(null); setHomeError(""); }
   }
 
   async function verifyElysium() {
@@ -103,7 +103,27 @@ export default function DossierBuilder() {
     } finally { setChecking(false); }
   }
 
-  async function share() {
+
+  async function verifyHomeToken() {
+    setHomeError(""); setHomeResult(null);
+    if (!/^0x[0-9a-fA-F]{40}$/.test(form.homeToken.trim())) {
+      setHomeError("Enter a valid EVM address before checking the selected home chain.");
+      return;
+    }
+    setHomeChecking(true);
+    try {
+      const response = await fetch("/api/verify/home-token", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ network: homeNetwork, address: form.homeToken.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Home-chain verification request failed.");
+      setHomeResult(data as HomeCheckResult);
+    } catch (e) {
+      setHomeError(e instanceof Error ? e.message : "Home-chain verification request failed.");
+    } finally { setHomeChecking(false); }
+  }
+\n  async function share() {
     if (!complete) { setShareState("Add a project name first."); return; }
     const url = new URL(window.location.href);
     url.hash = "dossier=" + encode(form);
@@ -171,7 +191,25 @@ export default function DossierBuilder() {
           <small>Checked {new Date(result.checkedAt).toLocaleString()} · {result.note}</small>
         </div>}
       </section>
-      <section className="dossier-warning"><span>01 / CLAIMS</span><h3>Project-provided data stays claimed.</h3><p>Names, token mappings, bridge routes, inventory plans, and market-maker arrangements are not independently verified by entering them here.</p></section>
+
+      <section className="verification-card home-check-card">
+        <span className="eyebrow">PUBLIC READ CHECK / HOME CHAIN</span><h3>Check the original token</h3>
+        <p>Use a supported network to check whether the supplied address has contract bytecode and exposes standard ERC-20 metadata. RPC endpoints are fixed to an allowlist; arbitrary URLs are not accepted.</p>
+        <label className="field home-network-field"><span>Home network</span><select value={homeNetwork} onChange={(e) => { setHomeNetwork(e.target.value); setHomeResult(null); setHomeError(""); }}>
+          <option value="ethereum">Ethereum · 1</option><option value="bsc">BNB Smart Chain · 56</option><option value="arbitrum">Arbitrum One · 42161</option><option value="polygon">Polygon · 137</option><option value="base">Base · 8453</option>
+        </select></label>
+        <button type="button" className="button button-primary verify-button" onClick={verifyHomeToken} disabled={homeChecking}>{homeChecking ? "Checking public RPC…" : "Verify home-chain address ↗"}</button>
+        {homeError && <p className="form-error">{homeError}</p>}
+        {homeResult && <div className="result-box">
+          <div className="result-line"><span>Network</span><b>{homeResult.network} · {homeResult.chainId}</b></div>
+          <div className="result-line"><span>Contract bytecode</span><b className={homeResult.contractFound ? "good" : "warn"}>{homeResult.contractFound ? "Found" : "Not found"}</b></div>
+          <div className="result-line"><span>Symbol</span><b>{homeResult.symbol || "Unavailable"}</b></div>
+          <div className="result-line"><span>Decimals</span><b>{homeResult.decimals ?? "Unavailable"}</b></div>
+          <div className="result-line"><span>Total supply (raw)</span><b className="result-supply">{homeResult.totalSupplyRaw ?? "Unavailable"}</b></div>
+          <small>Checked {new Date(homeResult.checkedAt).toLocaleString()} · {homeResult.note}</small>
+        </div>}
+      </section>
+\n      <section className="dossier-warning"><span>01 / CLAIMS</span><h3>Project-provided data stays claimed.</h3><p>Names, token mappings, bridge routes, inventory plans, and market-maker arrangements are not independently verified by entering them here.</p></section>
       <section className="dossier-warning"><span>02 / LIMITS</span><h3>A contract is not a listing.</h3><p>Bytecode and ERC-20 reads do not prove token backing, ownership, official registry membership, approval, liquidity, or an open market.</p></section>
       <section className="dossier-warning"><span>03 / HANDOFF</span><h3>No approval implied.</h3><p>Use this dossier to organize public facts before contacting Montra through its official Listings channel.</p><a href="https://montraxyz.com/listings" target="_blank" rel="noreferrer">Official Montra Listings page ↗</a></section>
     </aside>
