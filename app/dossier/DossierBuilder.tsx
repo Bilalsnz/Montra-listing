@@ -13,7 +13,9 @@ type CheckResult = {
   note: string;
 };
 
-type HomeCheckResult = { network: string; chainId: number; address: string; contractFound: boolean; symbol?: string | null; decimals?: number | null; totalSupplyRaw?: string | null; checkedAt: string; note: string };\n\ntype Dossier = {
+type HomeCheckResult = { network: string; chainId: number; address: string; contractFound: boolean; symbol?: string | null; decimals?: number | null; totalSupplyRaw?: string | null; checkedAt: string; note: string };
+
+type Dossier = {
   projectName: string;
   website: string;
   homeChain: string;
