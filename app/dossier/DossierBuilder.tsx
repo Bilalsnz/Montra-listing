@@ -66,7 +66,10 @@ function decode(value: string): Dossier | null {
 export default function DossierBuilder() {
   const [form, setForm] = useState<Dossier>(empty);
   const [result, setResult] = useState<CheckResult | null>(null);
-  const [homeResult, setHomeResult] = useState<HomeCheckResult | null>(null);\n  const [homeNetwork, setHomeNetwork] = useState("ethereum");\n  const [homeError, setHomeError] = useState("");\n  const [homeChecking, setHomeChecking] = useState(false);
+  const [homeResult, setHomeResult] = useState<HomeCheckResult | null>(null);
+  const [homeNetwork, setHomeNetwork] = useState("ethereum");
+  const [homeError, setHomeError] = useState("");
+  const [homeChecking, setHomeChecking] = useState(false);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const [shareState, setShareState] = useState("");
@@ -83,7 +86,8 @@ export default function DossierBuilder() {
 
   function update(key: keyof Dossier, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
-    if (key === "elysiumToken") { setResult(null); setError(""); }\n    if (key === "homeToken") { setHomeResult(null); setHomeError(""); }
+    if (key === "elysiumToken") { setResult(null); setError(""); }
+    if (key === "homeToken") { setHomeResult(null); setHomeError(""); }
   }
 
   async function verifyElysium() {
@@ -126,7 +130,8 @@ export default function DossierBuilder() {
       setHomeError(e instanceof Error ? e.message : "Home-chain verification request failed.");
     } finally { setHomeChecking(false); }
   }
-\n  async function share() {
+
+  async function share() {
     if (!complete) { setShareState("Add a project name first."); return; }
     const url = new URL(window.location.href);
     url.hash = "dossier=" + encode(form);
