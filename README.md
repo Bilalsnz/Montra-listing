@@ -13,7 +13,7 @@ This is an independent community project. It is not an official Montra product, 
 - Verification-first homepage with an honest empty state (no fabricated listings or sample market data).
 - Public verification methodology at `/methodology`.
 - Project dossier builder at `/dossier`, with shareable URL-fragment dossiers and downloadable Markdown export.
-- Read-only Elysium token check at `/api/verify/elysium-token`: verifies RPC chain ID 99901, contract bytecode, and available ERC-20 metadata.
+- Read-only Elysium token check at `/api/verify/elysium-token`: verifies RPC chain ID 99901, contract bytecode, and available ERC-20 metadata.\n- Read-only home-chain token check at `/api/verify/home-token`: supports Ethereum, BNB Smart Chain, Arbitrum One, Polygon, and Base through fixed RPC allowlists; verifies expected chain ID, bytecode, and available ERC-20 metadata.
 - Typed listing-candidate, sourced-field, evidence, confidence, and verification-check domain models.
 - Conservative confidence helpers; project-submitted information cannot independently become corroborated or verified.
 
@@ -55,7 +55,7 @@ npm run dev
 2. [x] Establish evidence/confidence domain model and public methodology.
 3. [x] Build local project dossier with share link and Markdown export.
 4. [x] Add read-only Elysium ERC-20 contract/metadata check (chain ID 99901).
-5. [ ] Add read-only home-chain token checks using explicitly supported RPCs.
+5. [x] Add read-only home-chain token checks using an explicit RPC allowlist for five EVM networks.
 6. [ ] Confirm authoritative public Listings registry and contract addresses before adding automatic membership/stage detection.
 7. [ ] Add bridge-specific representation checks and Uniswap v4 verification only after identifying authoritative contracts/events.
 8. [ ] Add append-only evidence history, moderation, persistence, and alerts.
