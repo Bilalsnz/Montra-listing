@@ -103,13 +103,17 @@ export default function DossierBuilder() {
     } finally { setChecking(false); }
   }
 
-  function share() {
+  async function share() {
     if (!complete) { setShareState("Add a project name first."); return; }
     const url = new URL(window.location.href);
     url.hash = "dossier=" + encode(form);
     window.history.replaceState(null, "", url.toString());
-    void navigator.clipboard?.writeText(url.toString());
-    setShareState("Dossier link copied. Anyone with the link can view the information encoded in it.");
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setShareState("Dossier link copied. Anyone with the link can view the information encoded in it.");
+    } catch {
+      setShareState("Dossier link created in the address bar. Copy the page URL to share it; anyone with the link can read the encoded information.");
+    }
   }
 
   function download() {
