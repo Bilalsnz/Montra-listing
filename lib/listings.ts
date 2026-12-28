@@ -19,6 +19,7 @@ export type Evidence = {
   checkedAt: string;
   confidence: Confidence;
   disposition: EvidenceDisposition;
+  verificationMethod?: "contract_read" | "receipt_log" | "block_log";
   claim: string;
   proves: string;
 };
