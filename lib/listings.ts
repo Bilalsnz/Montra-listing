@@ -1,5 +1,11 @@
-export type Confidence = "claimed" | "corroborated" | "verified" | "disputed";
-export type EvidenceSource = "project_submission" | "official_announcement" | "onchain" | "public_api" | "manual_review";
+export type Confidence = "claimed" | "corroborated" | "verified";
+export type EvidenceDisposition = "active" | "disputed" | "superseded";
+export type EvidenceSource =
+  | "project_submission"
+  | "official_announcement"
+  | "onchain"
+  | "public_api"
+  | "manual_review";
 export type ListingStage = "arriving" | "seeding" | "open" | "unknown";
 
 export type Evidence = {
@@ -12,6 +18,7 @@ export type Evidence = {
   observedAt: string;
   checkedAt: string;
   confidence: Confidence;
+  disposition: EvidenceDisposition;
   claim: string;
   proves: string;
 };
@@ -23,6 +30,7 @@ export type SourcedValue<T> = {
   sourceUrl?: string;
   asOf: string | null;
   evidenceIds: string[];
+  disposition: EvidenceDisposition;
 };
 
 export type ListingCandidate = {
@@ -48,12 +56,10 @@ export type VerificationCheck = {
   evidenceIds: string[];
 };
 
-// A claim is never upgraded merely because a project submitted it.
-// "not_detected" means the configured public checks found no evidence;
-// it is not proof that an event has never happened.
+// Confidence describes strength of support. Dispute is a separate disposition:
+// a disputed claim is not a higher or lower confidence level.
 export const CONFIDENCE_ORDER: Confidence[] = [
   "claimed",
   "corroborated",
   "verified",
-  "disputed",
 ];
