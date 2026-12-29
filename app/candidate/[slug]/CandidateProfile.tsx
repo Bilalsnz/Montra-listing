@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { deriveLifecycle } from "../../../lib/evidence-engine.mjs";
-import { decodeBase64Json } from "../../../lib/share-codec.mjs";
+import { decodeBase64Json, downgradeSharedEvidence } from "../../../lib/share-codec.mjs";
 import { useEffect, useMemo, useState } from "react";
 
 type Area = "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
@@ -60,7 +60,7 @@ function decode(value: string): Snapshot | null {
     });
     // A share URL is user-controlled snapshot data, not a fresh RPC execution.
     // Preserve the historical observation fields but never inherit its Verified badge.
-    const unconfirmed = events.map((event: EvidenceEvent) => event.confidence === "verified" ? { ...event, confidence: "claimed" as const } : event);
+    const unconfirmed = downgradeSharedEvidence(events) as EvidenceEvent[];
     return { format: parsed.format, version: 1, candidate: parsed.candidate, createdAt: parsed.createdAt, events: unconfirmed };
   } catch { return null; }
 }
