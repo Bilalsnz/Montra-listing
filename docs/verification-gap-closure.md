@@ -10,9 +10,9 @@ The v4 endpoint intentionally remains bounded to at most 10,000 inclusive Elysiu
 - exact elapsed seconds/hours derived from those block timestamps;
 - `sevenDayCoverageComplete`.
 
-Seven-day coverage is true only when the start block timestamp is at least 7×24 hours before the check time and the end block timestamp is within 15 minutes of the check time. Missing timestamps, stale end blocks, a shorter scan, or truncated pool results cannot establish an absence of swaps over seven days. The lifecycle engine therefore keeps absence-based Seeding at Unknown unless full coverage is demonstrated. A directly observed recent timestamped swap can still support Open when the separate active-liquidity conditions are met.
+Seven-day time coverage is true only when the start block timestamp is at least 7×24 hours before the check time and the end block timestamp is within 15 minutes of the check time. Full seven-day scan coverage additionally requires that the pool result set is not truncated. Missing timestamps, stale end blocks, a shorter scan, or truncated pool results cannot establish an absence of swaps over seven days. The lifecycle engine therefore keeps absence-based Seeding at Unknown unless full coverage is demonstrated. A directly observed recent timestamped swap can still support Open when the separate active-liquidity conditions are met.
 
-The exact required block count is chain-cadence dependent and is not hard-coded: the observation's measured duration is the evidence. Operators can use the reported duration to decide whether the bounded cap is sufficient on the current chain.
+A live Elysium measurement on 2026-12-29 scanned 5,001 blocks (0x1f94077–0x1f953ff) over 1,382 seconds, from 10:44:22Z to 11:07:24Z: about 23 minutes. At that observed cadence (~3.62 blocks/second), seven days would require roughly 2.19 million blocks; the exact 10,000-block maximum would cover about 46 minutes. This is a point-in-time cadence measurement, not a guarantee of constant block time. The exact required block count is therefore not hard-coded: every observation carries its own measured duration.
 
 ## Legacy v1 share links
 
