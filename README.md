@@ -75,6 +75,18 @@ Montra's public Listings documentation describes possible bridge routes and repr
 
 Uniswap's official deployment documentation lists Elysium (chain ID 99901) PoolManager `0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1`, PositionManager `0x1d1C51b9d07fD27d36412A2b66CC23D19Eb3E518`, and StateView `0x27eD73aE0652fdCf71d6793412A7525f32bE9dfE`. These are reference addresses only; this repository does not yet monitor v4 pool initialization, liquidity changes, or swaps. A pool's existence would not prove token identity, active liquidity, or usable market depth. Source: https://developers.uniswap.org/docs/protocols/v4/deployments
 
+## Pre-deployment checklist
+
+- [ ] Review the complete mobile tap-through on `/`, `/methodology`, `/dossier`, and a generated `/candidate/[slug]` share link.
+- [ ] Test an existing v1 JSON export and an existing v1 share URL before release; imported/shared RPC observations must remain Claimed until re-run.
+- [ ] Confirm Elysium RPC reports chain ID 99901 and verify a known contract check at a pinned block; verify wrong-chain, timeout, malformed response, and RPC outage behavior.
+- [ ] Test the Uniswap v4 endpoint with a known pool and a token with no pool; confirm the searched block range is visible and RPC range/rate-limit failures are not presented as empty results.
+- [ ] Confirm no candidate is marked Seeding or Open without the required verified evidence; no bridge equivalence is inferred from metadata.
+- [ ] Confirm shared profile URLs contain no confidential data. They are public, immutable URL-fragment snapshots.
+- [ ] Keep `ELYSIUM_RPC_URL` server-side only. No private keys, wallet connection, transaction signing, paid API, database, or secret in client bundles.
+- [ ] Verify CI build is green and review dependency audit findings before deployment.
+- [ ] Confirm independent-project wording and no Montra approval/listing claims are implied.
+
 ## Stack
 
 Next.js 15, React 19, TypeScript, custom CSS.
