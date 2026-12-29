@@ -34,7 +34,7 @@ function isEvent(value: unknown): value is EvidenceEvent {
     typeof item.claim === "string" && typeof item.createdAt === "string" &&
     ["active", "disputed", "superseded"].includes(String(item.disposition)) &&
     ["project_submission", "official_announcement", "public_api", "onchain", "manual_review"].includes(String(item.sourceType)) &&
-    typeof item.sourceUrl === "string" && typeof item.proves === "string" &&
+    typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) && typeof item.proves === "string" &&
     (item.relatedEventId === undefined || typeof item.relatedEventId === "string") &&
     item.confidence === "claimed";
 }
