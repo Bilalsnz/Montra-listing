@@ -14,7 +14,7 @@ This is an independent community project. It is not an official Montra product, 
 - Public verification methodology at `/methodology`.
 - Project dossier builder at `/dossier`, with shareable URL-fragment dossiers and downloadable Markdown export.
 - Read-only Elysium token check at `/api/verify/elysium-token`: verifies RPC chain ID 99901, contract bytecode, and available ERC-20 metadata.\n- Read-only home-chain token check at `/api/verify/home-token`: supports Ethereum, BNB Smart Chain, Arbitrum One, Polygon, and Base through fixed RPC allowlists; verifies expected chain ID, bytecode, and available ERC-20 metadata.
-- Typed listing-candidate, sourced-field, evidence, confidence, and verification-check domain models.
+- Typed listing-candidate, sourced-field, evidence, confidence, and verification-check domain models.\n- Local candidate evidence ledger at the bottom of `/dossier`, with append-style evidence notes, dispute/supersede events, JSON export/import, and browser-local storage.
 - Conservative confidence helpers; project-submitted information cannot independently become corroborated or verified.
 
 ## Data integrity model
@@ -38,7 +38,7 @@ Important semantics:
 
 ## Dossier privacy and limitations
 
-The current dossier builder does not persist submissions to a server or send them to Montra. It creates a shareable URL fragment and a downloadable Markdown report. Anyone with the share link can read the encoded information, so users must not include confidential data.
+The current dossier builder does not persist submissions to a server or send them to Montra. It creates a shareable URL fragment and a downloadable Markdown report. Anyone with the share link can read the encoded information, so users must not include confidential data. The candidate evidence ledger is also local-only: it uses this browser’s local storage and can be exported/imported as JSON. It is not tamper-proof, not a public candidate database, and not an official Montra record. All manually entered ledger items remain claimed; pasted transaction links are not independently verified.
 
 The Elysium check is a narrow public RPC read. It checks chain ID, bytecode, and optional ERC-20 symbol/decimals/totalSupply calls. It does not prove bridge backing, token ownership, official Montra registry membership, approval, liquidity, or market opening. The RPC URL can be overridden with `ELYSIUM_RPC_URL`; the endpoint verifies chain ID 99901 before returning a result.
 
@@ -58,7 +58,7 @@ npm run dev
 5. [x] Add read-only home-chain token checks using an explicit RPC allowlist for five EVM networks.
 6. [ ] Confirm authoritative public Listings registry and contract addresses before adding automatic membership/stage detection.
 7. [ ] Add bridge-specific representation checks and Uniswap v4 verification only after identifying authoritative contracts/events.
-8. [ ] Add append-only evidence history, moderation, persistence, and alerts.
+8. [x] Add a local append-style evidence timeline with JSON backup/restore.\n9. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
 
 ## Stack
 
