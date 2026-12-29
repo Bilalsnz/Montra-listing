@@ -126,7 +126,7 @@ export default function CandidateLedger() {
     const bytes = new TextEncoder().encode(JSON.stringify(snapshot));
     let binary = "";
     bytes.forEach((byte) => binary += String.fromCharCode(byte));
-    const encoded = btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+    const encoded = btoa(binary);
     const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "candidate";
     const url = `${window.location.origin}/candidate/${encodeURIComponent(slug)}#profile=${encoded}`;
     navigator.clipboard.writeText(url).then(
@@ -171,7 +171,7 @@ export default function CandidateLedger() {
     </form>
     {message && <p className="form-feedback" role="status">{message}</p>}
     <div className="ledger-timeline"><div className="ledger-timeline-head"><h3>Evidence timeline</h3><span>{visibleEvents.length} shown / {events.length} total</span></div>
-      <label className="ledger-filter"><span>FILTER CANDIDATE</span><select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)}><option value="all">All candidates</option>{candidates.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
+      <label className="ledger-filter"><span>FILTER CANDIDATE</span><select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)}><option value="all">All candidates</option>{candidates.map((name) => <option key={name} value={name}>{name}</option>)}</select>{selectedCandidate !== "all" && <button className="button button-quiet" type="button" onClick={() => shareCandidate(selectedCandidate)}>Share candidate profile ↗</button>}</label>
       {visibleEvents.length === 0 ? <div className="ledger-empty">No candidate evidence recorded yet. Add a note above; an honest empty ledger is better than invented listings.</div> :
         visibleEvents.map((event) => <article className="ledger-event" key={event.id}>
           <div className="ledger-event-top"><strong>{event.candidate}</strong><span>{new Date(event.createdAt).toLocaleString()}</span></div>
