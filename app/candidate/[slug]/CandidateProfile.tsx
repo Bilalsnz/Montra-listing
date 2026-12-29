@@ -7,8 +7,9 @@ type Area = "project_identity" | "home_token" | "elysium_representation" | "brid
 type EvidenceEvent = {
   id: string; candidate: string; action: "evidence_added" | "status_changed"; claim: string;
   sourceUrl: string; sourceType: "project_submission" | "official_announcement" | "public_api" | "onchain" | "manual_review";
-  proves: string; disposition: "active" | "disputed" | "superseded"; confidence: "claimed";
+  proves: string; disposition: "active" | "disputed" | "superseded"; confidence: "claimed" | "verified";
   createdAt: string; relatedEventId?: string; area?: Area;
+  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
 };
 type Snapshot = { format: "montra-listings-candidate-profile"; version: 1; candidate: string; createdAt: string; events: EvidenceEvent[] };
 
@@ -37,7 +38,15 @@ function decode(value: string): Snapshot | null {
       return item.candidate === parsed.candidate && typeof item.id === "string" &&
         (item.action === "evidence_added" || item.action === "status_changed") && typeof item.claim === "string" &&
         typeof item.createdAt === "string" && typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) &&
-        typeof item.proves === "string" && item.confidence === "claimed";
+        typeof item.proves === "string" && (item.confidence === "claimed" || (item.confidence === "verified" &&
+          item.action === "evidence_added" && !!item.verification &&
+          (item.verification.method === "elysium_rpc" || item.verification.method === "home_chain_rpc") &&
+          typeof item.verification.network === "string" && Number.isInteger(item.verification.chainId) &&
+          /^0x[0-9a-fA-F]{40}$/.test(item.verification.address) && typeof item.verification.contractFound === "boolean" &&
+          typeof item.verification.checkedAt === "string" &&
+          (item.verification.symbol === null || typeof item.verification.symbol === "string") &&
+          (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&
+          (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string")));
     });
     return { format: parsed.format, version: 1, candidate: parsed.candidate, createdAt: parsed.createdAt, events };
   } catch { return null; }
@@ -71,26 +80,29 @@ export default function CandidateProfile({ slug }: { slug: string }) {
     <section className="page-intro"><p className="eyebrow">PROFILE NOT AVAILABLE</p><h1>Link data<br/><em>not found.</em></h1><p>This share link does not contain a readable candidate snapshot. Ask the sender to generate a fresh profile link from their candidate evidence ledger.</p><Link className="button button-primary" href="/dossier">Open project workspace ↗</Link></section>
   </main>;
 
-  const evidenceCount = snapshot.events.filter((event) => event.action === "evidence_added").length;
+  const evidenceItems = snapshot.events.filter((event) => event.action === "evidence_added");
+  const evidenceCount = evidenceItems.length;
+  const verifiedCount = evidenceItems.filter((event) => event.confidence === "verified").length;
+  const claimedCount = evidenceCount - verifiedCount;
   const totalActive = report.reduce((sum, item) => sum + item.active, 0);
   const totalDisputed = report.reduce((sum, item) => sum + item.disputed, 0);
   const totalSuperseded = report.reduce((sum, item) => sum + item.superseded, 0);
   return <main className="site-shell candidate-profile">
     <header className="site-nav"><Link className="wordmark" href="/">M✳ MONTRA LISTINGS</Link><span>INDEPENDENT CANDIDATE RECORD</span><Link href="/methodology">Methodology ↗</Link></header>
-    <section className="page-intro profile-intro"><p className="eyebrow">SHAREABLE CANDIDATE PROFILE / EVIDENCE SNAPSHOT</p><h1>{snapshot.candidate}<br/><em>readiness report.</em></h1><p>A public snapshot of the evidence submitted for this candidate. This is an evidence inventory, not a Montra application, approval, listing confirmation, or readiness certification.</p><div className="profile-meta"><span>SNAPSHOT CREATED {new Date(snapshot.createdAt).toLocaleString()}</span><span>{evidenceCount} EVIDENCE ITEM(S)</span><span>{totalActive} ACTIVE · {totalDisputed} DISPUTED · {totalSuperseded} SUPERSEDED</span></div></section>
-    <section className="profile-trust-banner"><strong>NO AUTOMATIC READINESS SCORE</strong><p>All evidence in this snapshot was manually entered into a local prototype ledger. A source URL or an “on-chain” source label does not independently verify the underlying claim. Every item remains <b>Claimed</b>.</p></section>
+    <section className="page-intro profile-intro"><p className="eyebrow">SHAREABLE CANDIDATE PROFILE / EVIDENCE SNAPSHOT</p><h1>{snapshot.candidate}<br/><em>readiness report.</em></h1><p>A public snapshot of submitted evidence and reproducible public RPC observations. “Verified” applies only to the exact check scope recorded; it is not a Montra application, approval, listing confirmation, or readiness certification.</p><div className="profile-meta"><span>SNAPSHOT CREATED {new Date(snapshot.createdAt).toLocaleString()}</span><span>{evidenceCount} EVIDENCE ITEM(S) · {verifiedCount} VERIFIED CHECK(S)</span><span>{totalActive} ACTIVE · {totalDisputed} DISPUTED · {totalSuperseded} SUPERSEDED</span></div></section>
+    <section className="profile-trust-banner"><strong>NO AUTOMATIC READINESS SCORE</strong><p>Manual entries remain <b>Claimed</b>. Verified entries are generated only by the built-in public RPC checks and certify the narrow chain/address observation recorded with each item. They do not prove token identity across chains, bridge backing, ownership, official registry membership, approval, liquidity, or trading status.</p></section>
     <section className="profile-report"><div className="section-heading"><div><p className="eyebrow">READINESS COVERAGE / BY AREA</p><h2>What is on<br/><em>the record.</em></h2></div><p className="muted">Areas without submitted evidence are marked “No evidence supplied”. That is not proof that the underlying work has not happened.</p></div>
       <div className="profile-area-list">{report.map((area) => <article className="profile-area" key={area.id}>
         <div className="profile-area-head"><div><span>{area.label}</span><small>{area.guidance}</small></div><b>{area.entries.length ? `${area.entries.length} ITEM(S)` : "NO EVIDENCE SUPPLIED"}</b></div>
         {area.entries.length > 0 && <div className="profile-evidence-list">{area.entries.map((event) => <div className="profile-evidence" key={event.id}>
-          <div className="profile-evidence-top"><b>CLAIMED</b><span>{event.sourceType.replaceAll("_", " ").toUpperCase()}</span><span>{(currentDisposition(event, snapshot.events) === "active" ? "ACTIVE CLAIM" : currentDisposition(event, snapshot.events).toUpperCase())}</span><time>{new Date(event.createdAt).toLocaleString()}</time></div>
+          <div className="profile-evidence-top"><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{event.sourceType.replaceAll("_", " ").toUpperCase()}</span><span>{(currentDisposition(event, snapshot.events) === "active" ? "ACTIVE CLAIM" : currentDisposition(event, snapshot.events).toUpperCase())}</span><time>{new Date(event.createdAt).toLocaleString()}</time></div>
           <p>{event.claim}</p>
-          {event.proves && <small>Stated scope: {event.proves}</small>}
+          {event.proves && <small>Stated scope: {event.proves}</small>}{event.verification && <small>RPC observation · {event.verification.network} (chain {event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"} · checked {new Date(event.verification.checkedAt).toLocaleString()}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}</small>}
           {event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">Open submitted source ↗</a>}
         </div>)}</div>}
       </article>)}</div>
     </section>
-    <section className="profile-conclusion"><p className="eyebrow">REPORT CONCLUSION</p><h2>Readiness is<br/><em>not certified.</em></h2><p>This snapshot records {evidenceCount} submitted evidence item(s): {totalActive} currently active, {totalDisputed} disputed, and {totalSuperseded} superseded by local review events. These local dispositions are not independent findings. No bridge backing, Montra registry membership, Montra approval, market-maker participation, liquidity sufficiency, or trading status is certified by this report.</p><p className="fine-print">SHARE SNAPSHOT · Data is encoded in this URL fragment. Anyone with the link can read it. The snapshot does not update when the sender changes their local ledger; request a new link for updates.</p><Link className="button button-quiet" href="/methodology">Read verification methodology ↗</Link></section>
+    <section className="profile-conclusion"><p className="eyebrow">REPORT CONCLUSION</p><h2>Readiness is<br/><em>not certified.</em></h2><p>This snapshot records {evidenceCount} evidence item(s): {verifiedCount} narrow-scope RPC observation(s) and {claimedCount} manually submitted claim(s); {totalActive} currently active, {totalDisputed} disputed, and {totalSuperseded} superseded by local review events. These local dispositions are not independent findings. No bridge backing, Montra registry membership, Montra approval, market-maker participation, liquidity sufficiency, or trading status is certified by this report.</p><p className="fine-print">SHARE SNAPSHOT · Data is encoded in this URL fragment. Anyone with the link can read it. The snapshot does not update when the sender changes their local ledger; request a new link for updates.</p><Link className="button button-quiet" href="/methodology">Read verification methodology ↗</Link></section>
     <footer className="site-footer"><span>M✳ MONTRA LISTINGS</span><span>INDEPENDENT · READ-ONLY · EVIDENCE-LED</span><Link href="/dossier">Prepare a candidate ↗</Link></footer>
   </main>;
 }
