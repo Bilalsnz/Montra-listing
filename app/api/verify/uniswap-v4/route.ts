@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decodeSignedInteger } from "@/lib/evidence-engine.mjs";
 
-const RPC_URL = "https://rpc.elysium.kinetiq.xyz";
+const RPC_URL = process.env.ELYSIUM_RPC_URL || "https://rpc.elysium.kinetiq.xyz";
 const CHAIN_ID = 99901;
 const POOL_MANAGER = "0xe2e105d3f7209a9da11f83ccf3e7398a753823f1";
 const STATE_VIEW = "0x27ed73ae0652fdcf71d6793412a7525f32be9dfe";
