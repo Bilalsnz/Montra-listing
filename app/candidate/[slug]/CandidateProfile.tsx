@@ -36,7 +36,7 @@ function decode(value: string): Snapshot | null {
       const item = e as Partial<EvidenceEvent>;
       return item.candidate === parsed.candidate && typeof item.id === "string" &&
         (item.action === "evidence_added" || item.action === "status_changed") && typeof item.claim === "string" &&
-        typeof item.createdAt === "string" && typeof item.sourceUrl === "string" &&
+        typeof item.createdAt === "string" && typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) &&
         typeof item.proves === "string" && item.confidence === "claimed";
     });
     return { format: parsed.format, version: 1, candidate: parsed.candidate, createdAt: parsed.createdAt, events };
@@ -82,7 +82,7 @@ export default function CandidateProfile({ slug }: { slug: string }) {
       <div className="profile-area-list">{report.map((area) => <article className="profile-area" key={area.id}>
         <div className="profile-area-head"><div><span>{area.label}</span><small>{area.guidance}</small></div><b>{area.entries.length ? `${area.entries.length} ITEM(S)` : "NO EVIDENCE SUPPLIED"}</b></div>
         {area.entries.length > 0 && <div className="profile-evidence-list">{area.entries.map((event) => <div className="profile-evidence" key={event.id}>
-          <div className="profile-evidence-top"><b>CLAIMED</b><span>{event.sourceType.replaceAll("_", " ").toUpperCase()}</span><span>{currentDisposition(event, snapshot.events).toUpperCase()}</span><time>{new Date(event.createdAt).toLocaleString()}</time></div>
+          <div className="profile-evidence-top"><b>CLAIMED</b><span>{event.sourceType.replaceAll("_", " ").toUpperCase()}</span><span>{(currentDisposition(event, snapshot.events) === "active" ? "ACTIVE CLAIM" : currentDisposition(event, snapshot.events).toUpperCase())}</span><time>{new Date(event.createdAt).toLocaleString()}</time></div>
           <p>{event.claim}</p>
           {event.proves && <small>Stated scope: {event.proves}</small>}
           {event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">Open submitted source ↗</a>}
