@@ -16,7 +16,7 @@ This is an independent community project. It is not an official Montra product, 
 - Read-only Elysium token check at `/api/verify/elysium-token`: verifies RPC chain ID 99901, contract bytecode, and available ERC-20 metadata.
 - Read-only home-chain token check at `/api/verify/home-token`: supports Ethereum, BNB Smart Chain, Arbitrum One, Polygon, and Base through fixed RPC allowlists; verifies expected chain ID, bytecode, and available ERC-20 metadata.
 - Typed listing-candidate, sourced-field, evidence, confidence, and verification-check domain models.
-- Local candidate evidence ledger at the bottom of `/dossier`, with append-style evidence notes, dispute/supersede events, JSON export/import, and browser-local storage.
+- Local candidate evidence ledger at the bottom of `/dossier`, with append-style evidence notes, dispute/supersede events, candidate filtering, JSON export/import, and browser-local storage. The timeline derives each evidence item's current disposition from its latest review event.
 - Conservative confidence helpers; project-submitted information cannot independently become corroborated or verified.
 
 ## Data integrity model
