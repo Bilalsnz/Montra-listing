@@ -64,7 +64,7 @@ npm run dev
 8. [x] Add a local append-style evidence timeline with JSON backup/restore.
 9. [x] Add categorized evidence and individual shareable candidate readiness snapshots.
 10. [ ] Add independent source adapters and claim-specific reproducible checks before any evidence can be elevated beyond claimed.
-9. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
+11. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
 
 ## Stack
 
