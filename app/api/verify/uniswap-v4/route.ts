@@ -25,7 +25,7 @@ async function rpc(method: string, params: unknown[]): Promise<unknown> {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const response = await fetch(RPC_URL, {
-        method: "POST", headers: { "content-type": "application/json" },
+        method: "POST", headers: { "content-type": "application/json", "accept": "application/json", "user-agent": "MontraListings/1.0" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
         cache: "no-store", signal: AbortSignal.timeout(10000),
       });
