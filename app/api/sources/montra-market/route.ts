@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const API_BASE = "https://montralaunch.com/api/api";
+const API_BASE = "https://api.montramarkets.xyz/api";
 const CHAIN_ID = 99901;
 const TIMEOUT_MS = 9000;
 
@@ -92,8 +92,8 @@ export async function GET() {
       : tokens.length;
     return NextResponse.json({
       status: "connected",
-      source: "Montra Launch public REST API",
-      sourceUrl: "https://montralaunch.com/docs/api",
+      source: "Montra public REST API (api.montramarkets.xyz)",
+      sourceUrl: "https://montramarkets.xyz/docs/api",
       chainId: CHAIN_ID,
       checkedAt: new Date().toISOString(),
       returned: tokens.length,
