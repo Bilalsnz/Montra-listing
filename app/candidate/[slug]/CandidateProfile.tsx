@@ -35,7 +35,7 @@ function decode(value: string): Snapshot | null {
       if (!e || typeof e !== "object") return false;
       const item = e as Partial<EvidenceEvent>;
       return item.candidate === parsed.candidate && typeof item.id === "string" &&
-        item.action === "evidence_added" && typeof item.claim === "string" &&
+        (item.action === "evidence_added" || item.action === "status_changed") && typeof item.claim === "string" &&
         typeof item.createdAt === "string" && typeof item.sourceUrl === "string" &&
         typeof item.proves === "string" && item.confidence === "claimed";
     });
@@ -76,7 +76,7 @@ export default function CandidateProfile({ slug }: { slug: string }) {
   const totalSuperseded = report.reduce((sum, item) => sum + item.superseded, 0);
   return <main className="site-shell candidate-profile">
     <header className="site-nav"><Link className="wordmark" href="/">M✳ MONTRA LISTINGS</Link><span>INDEPENDENT CANDIDATE RECORD</span><Link href="/methodology">Methodology ↗</Link></header>
-    <section className="page-intro profile-intro"><p className="eyebrow">SHAREABLE CANDIDATE PROFILE / EVIDENCE SNAPSHOT</p><h1>{snapshot.candidate.split(" ").slice(0, 3).join(" ")}<br/><em>readiness report.</em></h1><p>A public snapshot of the evidence submitted for this candidate. This is an evidence inventory, not a Montra application, approval, listing confirmation, or readiness certification.</p><div className="profile-meta"><span>SNAPSHOT CREATED {new Date(snapshot.createdAt).toLocaleString()}</span><span>{snapshot.events.length} EVIDENCE ITEM(S)</span><span>{totalActive} ACTIVE · {totalDisputed} DISPUTED · {totalSuperseded} SUPERSEDED</span></div></section>
+    <section className="page-intro profile-intro"><p className="eyebrow">SHAREABLE CANDIDATE PROFILE / EVIDENCE SNAPSHOT</p><h1>{snapshot.candidate}<br/><em>readiness report.</em></h1><p>A public snapshot of the evidence submitted for this candidate. This is an evidence inventory, not a Montra application, approval, listing confirmation, or readiness certification.</p><div className="profile-meta"><span>SNAPSHOT CREATED {new Date(snapshot.createdAt).toLocaleString()}</span><span>{snapshot.events.length} EVIDENCE ITEM(S)</span><span>{totalActive} ACTIVE · {totalDisputed} DISPUTED · {totalSuperseded} SUPERSEDED</span></div></section>
     <section className="profile-trust-banner"><strong>NO AUTOMATIC READINESS SCORE</strong><p>All evidence in this snapshot was manually entered into a local prototype ledger. A source URL or an “on-chain” source label does not independently verify the underlying claim. Every item remains <b>Claimed</b>.</p></section>
     <section className="profile-report"><div className="section-heading"><div><p className="eyebrow">READINESS COVERAGE / BY AREA</p><h2>What is on<br/><em>the record.</em></h2></div><p className="muted">Areas without submitted evidence are marked “No evidence supplied”. That is not proof that the underlying work has not happened.</p></div>
       <div className="profile-area-list">{report.map((area) => <article className="profile-area" key={area.id}>
