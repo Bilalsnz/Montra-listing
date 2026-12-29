@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     const latest = BigInt(latestHex);
     const requested = "fromBlock" in body && typeof body.fromBlock === "string" && HEX_RE.test(body.fromBlock)
       ? BigInt(body.fromBlock) : (latest > BigInt(5000) ? latest - BigInt(5000) : BigInt(0));
-    if (requested > latest || latest - requested > BigInt(10000)) {
+    if (requested > latest || latest - requested >= BigInt(10000)) {
       return NextResponse.json({ error: "Choose a fromBlock within the latest 10,000 blocks." }, { status: 400 });
     }
     const addressTopic = "0x" + address.slice(2).toLowerCase().padStart(64, "0");
@@ -152,9 +152,11 @@ export async function POST(request: NextRequest) {
     const checkedAtSeconds = Math.floor(Date.now() / 1000);
     const coverageSeconds = fromBlockTimestamp !== null && latestBlockTimestamp !== null
       ? Math.max(0, latestBlockTimestamp - fromBlockTimestamp) : null;
-    const windowComplete = coverageSeconds !== null &&
+    const sevenDayTimeCoverageComplete = coverageSeconds !== null &&
       fromBlockTimestamp! <= checkedAtSeconds - 7 * 86400 &&
       latestBlockTimestamp! >= checkedAtSeconds - 15 * 60;
+    const resultsTruncated = allPools.length > selected.length;
+    const windowComplete = sevenDayTimeCoverageComplete && !resultsTruncated;
     const coverage = {
       fromBlock: "0x" + requested.toString(16),
       toBlock: latestHex,
@@ -165,13 +167,13 @@ export async function POST(request: NextRequest) {
       toIso: latestBlockTimestamp === null ? null : new Date(latestBlockTimestamp * 1000).toISOString(),
       durationSeconds: coverageSeconds,
       durationHours: coverageSeconds === null ? null : Math.round(coverageSeconds / 3600 * 100) / 100,
-      sevenDayCoverageComplete: windowComplete,
+      sevenDayTimeCoverageComplete,\n      sevenDayCoverageComplete: windowComplete,
     };
     return NextResponse.json({
       network: "Elysium", chainId: CHAIN_ID, address, poolManager: POOL_MANAGER,
       searchedFromBlock: "0x" + requested.toString(16), searchedToBlock: latestHex,
       coverage,
-      poolCountDetected: allPools.length, resultsTruncated: allPools.length > selected.length,
+      poolCountDetected: allPools.length, resultsTruncated,
       pools, checkedAt: new Date().toISOString(), windowComplete, fromBlockTimestamp, latestBlockTimestamp, stateView: STATE_VIEW,
       limitations: [
         "Only pools initialized in the searched block range and emitting from the documented Uniswap v4 PoolManager are included.",
