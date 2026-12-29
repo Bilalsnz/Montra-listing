@@ -9,6 +9,7 @@ const PATH = "data/evidence-ledger.json";
 const BRANCH = "ledger-data";
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_EVENTS = 5000;
+const publicWriteWindows = new Map<string, { started: number; count: number }>();
 
 type LedgerEvent = Record<string, unknown>;
 
@@ -80,6 +81,44 @@ export async function GET() {
     return NextResponse.json({ events, revision: sha ?? "", configured: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Ledger read failed." }, { status: 502 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  // Public submissions are append-only and always remain CLAIMED.
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const now = Date.now();
+  const window = publicWriteWindows.get(forwarded);
+  if (!window || now - window.started > 10 * 60 * 1000) publicWriteWindows.set(forwarded, { started: now, count: 1 });
+  else if (window.count >= 8) return NextResponse.json({ error: "Public note limit reached. Try again later." }, { status: 429 });
+  else window.count += 1;
+  const body = await request.json().catch(() => null) as { event?: unknown } | null;
+  if (!body || !validateEvents([body.event])) return NextResponse.json({ error: "Invalid evidence note." }, { status: 400 });
+  const event = body.event as LedgerEvent;
+  if (event.action !== "evidence_added" || event.confidence !== "claimed" || "verification" in event || "v4" in event || "checkFailure" in event)
+    return NextResponse.json({ error: "Public submissions can only append unverified evidence notes." }, { status: 400 });
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const current = await readLedger();
+      if (current.events.some((item) => item.id === event.id)) return NextResponse.json({ saved: true, duplicate: true, revision: current.sha, count: current.events.length });
+      const events = [...current.events, event];
+      if (events.length > MAX_EVENTS) return NextResponse.json({ error: "Ledger event limit reached." }, { status: 413 });
+      const serialized = JSON.stringify(events, null, 2);
+      if (Buffer.byteLength(serialized, "utf8") > MAX_BYTES) return NextResponse.json({ error: "Ledger exceeds the 2 MB storage limit." }, { status: 413 });
+      try {
+        const result = await githubRequest("https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/" + PATH, {
+          method: "PUT",
+          body: JSON.stringify({ message: "Append public candidate evidence note", content: Buffer.from(serialized, "utf8").toString("base64"), branch: BRANCH, ...(current.sha ? { sha: current.sha } : {}) }),
+        });
+        const file = result.content as Record<string, unknown> | undefined;
+        return NextResponse.json({ saved: true, revision: file?.sha ?? null, count: events.length });
+      } catch (error) {
+        if (attempt === 2 || !(error instanceof Error && /HTTP 409|HTTP 422/.test(error.message))) throw error;
+      }
+    }
+    throw new Error("Could not append note after concurrent updates.");
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Ledger append failed." }, { status: 502 });
   }
 }
 
