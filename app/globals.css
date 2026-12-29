@@ -118,7 +118,7 @@
  .site-shell{width:min(100% - 28px,100%);padding-left:0;padding-right:0}
  .site-nav{min-height:56px;gap:12px;flex-wrap:wrap}
  .site-nav>*{min-height:44px;display:inline-flex;align-items:center}
- a{min-height:44px;display:inline-flex;align-items:center;padding-block:8px}
+ a{min-height:44px!important;display:inline-flex!important;align-items:center;padding:8px 10px!important} button,.button,.import-button{min-height:44px!important}
  .ledger-form,.dossier-layout,.method-grid,.candidate-grid{grid-template-columns:minmax(0,1fr)!important}
  .field,.field-wide,.ledger-form-intro{grid-column:1/-1;min-width:0}
  input,select,textarea,button,.button,.import-button{max-width:100%;min-height:44px}
