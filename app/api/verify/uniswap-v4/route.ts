@@ -31,12 +31,22 @@ async function rpc(method: string, params: unknown[]): Promise<unknown> {
   if (!("result" in data)) throw new Error("Elysium RPC returned no result.");
   return data.result;
 }
-async function getLogs(from: bigint, to: bigint, topics: (string | null | string[])[]) {
-  const result = await rpc("eth_getLogs", [{
-    address: POOL_MANAGER, fromBlock: "0x" + from.toString(16), toBlock: "0x" + to.toString(16), topics,
-  }]);
-  if (!Array.isArray(result)) throw new Error("Elysium RPC returned malformed log data.");
-  return result as RpcLog[];
+async function getLogs(from: bigint, to: bigint, topics: (string | null | string[])[]): Promise<RpcLog[]> {
+  try {
+    const result = await rpc("eth_getLogs", [{
+      address: POOL_MANAGER, fromBlock: "0x" + from.toString(16), toBlock: "0x" + to.toString(16), topics,
+    }]);
+    if (!Array.isArray(result)) throw new Error("Elysium RPC returned malformed log data.");
+    return result as RpcLog[];
+  } catch (error) {
+    // Providers impose different eth_getLogs range/result limits. Narrow the
+    // requested range and retry rather than treating a wide-range rejection as no pools.
+    if (from >= to) throw error;
+    const midpoint = (from + to) / BigInt(2);
+    const left = await getLogs(from, midpoint, topics);
+    const right = await getLogs(midpoint + BigInt(1), to, topics);
+    return [...left, ...right];
+  }
 }
 export async function POST(request: NextRequest) {
   try {
