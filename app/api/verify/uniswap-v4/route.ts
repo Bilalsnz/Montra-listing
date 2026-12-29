@@ -20,16 +20,39 @@ const signed = (hex: string, bits: number) => {
   return (value & sign) !== BigInt(0) ? (value - (BigInt(1) << BigInt(bits))).toString() : value.toString();
 };
 async function rpc(method: string, params: unknown[]): Promise<unknown> {
-  const response = await fetch(RPC_URL, {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    cache: "no-store", signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) throw new Error("Elysium RPC returned an HTTP error.");
-  const data = await response.json() as RpcResponse;
-  if (data.error) throw new Error(data.error.message || "Elysium RPC request failed.");
-  if (!("result" in data)) throw new Error("Elysium RPC returned no result.");
-  return data.result;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetch(RPC_URL, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        cache: "no-store", signal: AbortSignal.timeout(10000),
+      });
+      if ((response.status === 429 || response.status >= 500) && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+        continue;
+      }
+      if (response.status === 429) throw new Error("Elysium RPC rate limited the request; retry later.");
+      if (!response.ok) throw new Error("Elysium RPC returned an HTTP error.");
+      const data = await response.json() as RpcResponse;
+      if (data.error) {
+        const message = data.error.message || "Elysium RPC request failed.";
+        if (/rate limit|too many requests/i.test(message) && attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+          continue;
+        }
+        throw new Error(message);
+      }
+      if (!("result" in data)) throw new Error("Elysium RPC returned no result.");
+      return data.result;
+    } catch (error) {
+      if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") && attempt < 1) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error("Elysium RPC is temporarily unavailable; retry later.");
 }
 async function getLogs(from: bigint, to: bigint, topics: (string | null | string[])[]): Promise<RpcLog[]> {
   try {
@@ -39,6 +62,8 @@ async function getLogs(from: bigint, to: bigint, topics: (string | null | string
     if (!Array.isArray(result)) throw new Error("Elysium RPC returned malformed log data.");
     return result as RpcLog[];
   } catch (error) {
+    // A rate limit is not a range-limit signal: do not amplify it by splitting.
+    if (error instanceof Error && /rate limit|temporarily unavailable/i.test(error.message)) throw error;
     // Providers impose different eth_getLogs range/result limits. Narrow the
     // requested range and retry rather than treating a wide-range rejection as no pools.
     if (from >= to) throw error;
