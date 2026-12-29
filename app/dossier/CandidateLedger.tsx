@@ -12,7 +12,7 @@ type EvidenceEvent = {
   proves: string;
   disposition: "active" | "disputed" | "superseded";
   confidence: "claimed" | "verified";
-  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
+  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; proxy?: { pattern: "eip1967"; implementation: string | null; admin: string | null; beacon: string | null }; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
   createdAt: string;
   relatedEventId?: string;
   area?: "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
@@ -47,7 +47,9 @@ function isEvent(value: unknown): value is EvidenceEvent {
       (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string") &&
       (item.verification.blockNumber === undefined || /^0x[0-9a-f]+$/i.test(item.verification.blockNumber)) &&
       (item.verification.blockHash === undefined || /^0x[0-9a-f]{64}$/i.test(item.verification.blockHash)) &&
-      (item.verification.dataSource === undefined || typeof item.verification.dataSource === "string")));
+      (item.verification.dataSource === undefined || typeof item.verification.dataSource === "string") &&
+      (item.verification.proxy === undefined || (item.verification.proxy.pattern === "eip1967" &&
+        ["implementation", "admin", "beacon"].every((key) => item.verification && (item.verification[key as "implementation" | "admin" | "beacon"] === null || /^0x[0-9a-f]{40}$/i.test(item.verification[key as "implementation" | "admin" | "beacon"] ?? ""))))));
 }
 
 export default function CandidateLedger() {
@@ -167,6 +169,7 @@ export default function CandidateLedger() {
         method: isElysium ? "elysium_rpc" : "home_chain_rpc",
         network, chainId, address, contractFound, checkedAt,
         blockNumber: result.blockNumber, blockHash: result.blockHash, dataSource: result.dataSource,
+        proxy: result.proxy && typeof result.proxy === "object" ? result.proxy as NonNullable<EvidenceEvent["verification"]>["proxy"] : undefined,
         symbol: typeof result.symbol === "string" ? result.symbol : null,
         decimals: Number.isInteger(result.decimals) ? result.decimals as number : null,
         totalSupplyRaw: typeof result.totalSupplyRaw === "string" ? result.totalSupplyRaw : null,
@@ -256,7 +259,7 @@ export default function CandidateLedger() {
         visibleEvents.map((event) => <article className="ledger-event" key={event.id}>
           <div className="ledger-event-top"><strong>{event.candidate}</strong><span>{new Date(event.createdAt).toLocaleString()}</span></div>
           <p>{event.claim}</p>
-          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}{event.verification && <small>RPC read · {event.verification.network} ({event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}{event.verification.blockNumber ? ` · block ${event.verification.blockNumber}` : ""}{event.verification.blockHash ? ` · hash ${event.verification.blockHash}` : ""}{event.verification.dataSource ? ` · source ${event.verification.dataSource}` : ""}</small>}
+          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}{event.verification && <small>RPC read · {event.verification.network} ({event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}{event.verification.blockNumber ? ` · block ${event.verification.blockNumber}` : ""}{event.verification.blockHash ? ` · hash ${event.verification.blockHash}` : ""}{event.verification.dataSource ? ` · source ${event.verification.dataSource}` : ""}{event.verification.proxy?.implementation ? ` · EIP-1967 implementation ${event.verification.proxy.implementation}` : ""}{event.verification.proxy?.admin ? ` · EIP-1967 admin ${event.verification.proxy.admin}` : ""}{event.verification.proxy?.beacon ? ` · EIP-1967 beacon ${event.verification.proxy.beacon}` : ""}</small>}
           <div className="ledger-review-actions">{!latestDisposition.has(event.id) && <><button type="button" onClick={() => changeStatus(event, "disputed")}>Append dispute</button><button type="button" onClick={() => changeStatus(event, "superseded")}>Mark superseded</button></>}</div></>}
           {event.action === "status_changed" && <div className="ledger-meta"><span>LOCAL REVIEW EVENT</span><b>{event.disposition.toUpperCase()}</b>{event.relatedEventId && <span>Ref: {event.relatedEventId.slice(0, 8)}</span>}</div>}
         </article>)}

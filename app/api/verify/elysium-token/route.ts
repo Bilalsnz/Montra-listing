@@ -5,6 +5,17 @@ const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 const SELECTORS = { symbol: "0x95d89b41", decimals: "0x313ce567", totalSupply: "0x18160ddd" };
 
 type RpcResult = { result?: unknown; error?: { message?: string } };
+const EIP1967_SLOTS = {
+  implementation: "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+  admin: "0xb53127684a568b3173ae13b9f8a6016e019000000000000000000000000000000",
+  beacon: "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50",
+} as const;
+function slotAddress(value: unknown): string | null {
+  if (typeof value !== "string" || !/^0x[0-9a-f]{64}$/i.test(value)) return null;
+  const address = "0x" + value.slice(-40);
+  return /^0x0{40}$/i.test(address) ? null : address;
+}
+
 
 async function rpc(method: string, params: unknown[]): Promise<unknown> {
   const response = await fetch(RPC_URL, {
@@ -56,9 +67,16 @@ export async function POST(request: NextRequest) {
     const blockHash = block.hash;
     const code = await rpc("eth_getCode", [address, blockNumber]);
     if (typeof code !== "string" || !/^0x[0-9a-f]*$/i.test(code)) throw new Error("Elysium RPC returned malformed contract bytecode.");
-    const checkedAt = new Date().toISOString();
+
+    const readSlot = async (slot: string): Promise<string | null> => {
+      try { return slotAddress(await rpc(RPC_URL, "eth_getStorageAt", [address, slot, blockNumber])); } catch { return null; }
+    };
+    const [implementation, admin, beacon] = await Promise.all([
+      readSlot(EIP1967_SLOTS.implementation), readSlot(EIP1967_SLOTS.admin), readSlot(EIP1967_SLOTS.beacon),
+    ]);
+    const proxy = { pattern: "eip1967" as const, implementation, admin, beacon };    const checkedAt = new Date().toISOString();
     if (code === "0x") return NextResponse.json({
-      chainId: 99901, address, contractFound: false, checkedAt, blockNumber, blockHash, dataSource: RPC_URL,
+      chainId: 99901, address, contractFound: false, checkedAt, blockNumber, blockHash, dataSource: RPC_URL, proxy,
       note: "No contract bytecode was returned at this address on Elysium at the pinned block. This does not prove the project has no representation on another route or chain.",
     });
 
@@ -75,7 +93,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       chainId: 99901, address, contractFound: true, symbol: decodeString(symbolRaw),
       decimals: decimals !== null && Number.isInteger(decimals) && decimals >= 0 && decimals <= 255 ? decimals : null,
-      totalSupplyRaw, checkedAt, blockNumber, blockHash, dataSource: RPC_URL,
+      totalSupplyRaw, checkedAt, blockNumber, blockHash, dataSource: RPC_URL, proxy,
       note: "This confirms bytecode and any returned ERC-20 metadata at one pinned block only. It does not verify token ownership, bridge backing, Montra registry membership, listing approval, liquidity, or market status.",
     });
   } catch (error) {

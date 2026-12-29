@@ -9,7 +9,7 @@ type EvidenceEvent = {
   sourceUrl: string; sourceType: "project_submission" | "official_announcement" | "public_api" | "onchain" | "manual_review";
   proves: string; disposition: "active" | "disputed" | "superseded"; confidence: "claimed" | "verified";
   createdAt: string; relatedEventId?: string; area?: Area;
-  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
+  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; proxy?: { pattern: "eip1967"; implementation: string | null; admin: string | null; beacon: string | null }; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
 };
 type Snapshot = { format: "montra-listings-candidate-profile"; version: 1; candidate: string; createdAt: string; events: EvidenceEvent[] };
 
@@ -46,7 +46,8 @@ function decode(value: string): Snapshot | null {
           typeof item.verification.checkedAt === "string" &&
           (item.verification.symbol === null || typeof item.verification.symbol === "string") &&
           (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&
-          (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string")));
+          (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string") &&
+          (item.verification.proxy === undefined || item.verification.proxy.pattern === "eip1967"));
     });
     // A share URL is user-controlled snapshot data, not a fresh RPC execution.
     // Preserve the historical observation fields but never inherit its Verified badge.
@@ -100,7 +101,7 @@ export default function CandidateProfile({ slug }: { slug: string }) {
         {area.entries.length > 0 && <div className="profile-evidence-list">{area.entries.map((event) => <div className="profile-evidence" key={event.id}>
           <div className="profile-evidence-top"><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{event.sourceType.replaceAll("_", " ").toUpperCase()}</span><span>{(currentDisposition(event, snapshot.events) === "active" ? "ACTIVE CLAIM" : currentDisposition(event, snapshot.events).toUpperCase())}</span><time>{new Date(event.createdAt).toLocaleString()}</time></div>
           <p>{event.claim}</p>
-          {event.proves && <small>Stated scope: {event.proves}</small>}{event.verification && <small>RPC observation · {event.verification.network} (chain {event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"} · checked {new Date(event.verification.checkedAt).toLocaleString()}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}{event.verification.blockNumber ? ` · block ${event.verification.blockNumber}` : ""}{event.verification.blockHash ? ` · hash ${event.verification.blockHash}` : ""}</small>}
+          {event.proves && <small>Stated scope: {event.proves}</small>}{event.verification && <small>RPC observation · {event.verification.network} (chain {event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"} · checked {new Date(event.verification.checkedAt).toLocaleString()}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}{event.verification.blockNumber ? ` · block ${event.verification.blockNumber}` : ""}{event.verification.blockHash ? ` · hash ${event.verification.blockHash}` : ""}{event.verification.proxy?.implementation ? ` · EIP-1967 implementation ${event.verification.proxy.implementation}` : ""}</small>}
           {event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">Open submitted source ↗</a>}
         </div>)}</div>}
       </article>)}</div>
