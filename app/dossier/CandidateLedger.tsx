@@ -46,7 +46,8 @@ export default function CandidateLedger() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [sourceType, setSourceType] = useState<EvidenceEvent["sourceType"]>("project_submission");
   const [proves, setProves] = useState("");
-  const [message, setMessage] = useState("");\n  const [selectedCandidate, setSelectedCandidate] = useState("all");
+  const [message, setMessage] = useState("");
+  const [selectedCandidate, setSelectedCandidate] = useState("all");
 
   useEffect(() => {
     try {
