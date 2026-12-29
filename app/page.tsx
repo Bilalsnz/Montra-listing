@@ -29,7 +29,7 @@ export default function Home() {
     <div className="radar-ticker" aria-label="Network and verification status">
       <span><i className="ticker-blue"/> NETWORK <b>ELYSIUM</b></span>
       <span><i className="ticker-green"/> DATA MODE <b>PUBLIC · READ-ONLY</b></span>
-      <span><i className="ticker-yellow"/> LISTINGS FEED <b>NOT CONNECTED</b></span>
+      <span><i className="ticker-green"/> MARKET DATA <b>DISCOVERY FEED</b></span>
       <span className="ticker-end">INDEPENDENT ECOSYSTEM INTELLIGENCE</span>
     </div>
 
