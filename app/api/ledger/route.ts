@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 const OWNER = "Bilalsnz";
 const REPO = "Montra-listing";
 const PATH = "data/evidence-ledger.json";
-const BRANCH = "main";
+const BRANCH = "ledger-data";
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_EVENTS = 5000;
 
