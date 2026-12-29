@@ -26,19 +26,25 @@ const areas: { id: Area; label: string; guidance: string }[] = [
 ];
 
 function decode(value: string): Snapshot | null {
+  if (value.length > 2800000) return null;
   try {
     const binary = atob(value);
     const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
     const parsed = JSON.parse(new TextDecoder().decode(bytes));
     if (parsed?.format !== "montra-listings-candidate-profile" || parsed?.version !== 1 ||
-      typeof parsed.candidate !== "string" || !Array.isArray(parsed.events)) return null;
+      typeof parsed.candidate !== "string" || parsed.candidate.length === 0 || parsed.candidate.length > 120 ||
+      typeof parsed.createdAt !== "string" || Number.isNaN(Date.parse(parsed.createdAt)) ||
+      !Array.isArray(parsed.events) || parsed.events.length > 5000) return null;
     const events = parsed.events.filter((e: unknown) => {
       if (!e || typeof e !== "object") return false;
       const item = e as Partial<EvidenceEvent>;
-      return item.candidate === parsed.candidate && typeof item.id === "string" &&
-        (item.action === "evidence_added" || item.action === "status_changed") && typeof item.claim === "string" &&
-        typeof item.createdAt === "string" && typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) &&
-        typeof item.proves === "string" && (item.confidence === "claimed" || (item.confidence === "verified" &&
+      return item.candidate === parsed.candidate && typeof item.id === "string" && item.id.length <= 128 &&
+        (item.action === "evidence_added" || item.action === "status_changed") && typeof item.claim === "string" && item.claim.length <= 2000 &&
+        typeof item.createdAt === "string" && !Number.isNaN(Date.parse(item.createdAt)) && typeof item.sourceUrl === "string" && item.sourceUrl.length <= 2048 && (item.sourceUrl === "" || (() => { try { const u = new URL(item.sourceUrl); return u.protocol === "https:" && !u.username && !u.password; } catch { return false; } })()) &&
+        typeof item.proves === "string" && item.proves.length <= 2000 &&
+        ["project_submission", "official_announcement", "public_api", "onchain", "manual_review"].includes(String(item.sourceType)) &&
+        ["active", "disputed", "superseded"].includes(String(item.disposition)) &&
+        (item.confidence === "claimed" || (item.confidence === "verified" &&
           item.action === "evidence_added" && !!item.verification &&
           (item.verification.method === "elysium_rpc" || item.verification.method === "home_chain_rpc") &&
           typeof item.verification.network === "string" && Number.isInteger(item.verification.chainId) &&
