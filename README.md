@@ -64,14 +64,14 @@ npm run dev
 6. [ ] Confirm authoritative public Listings registry and contract addresses before adding automatic membership/stage detection.
 7. [x] Add bounded Uniswap v4 verification using the authoritative Elysium PoolManager and StateView deployments and documented event/read interfaces.
 8. [ ] Add candidate-specific bridge representation checks only after authoritative per-token route contracts and reconcilable backing evidence are published.
-8. [x] Add a local append-style evidence timeline with JSON backup/restore.
-9. [x] Add categorized evidence and individual shareable candidate readiness snapshots.
-10. [ ] Add independent source adapters and claim-specific reproducible checks before any evidence can be elevated beyond claimed.
-11. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
+9. [x] Add a local append-style evidence timeline with JSON backup/restore.
+10. [x] Add categorized evidence and individual shareable candidate readiness snapshots.
+11. [ ] Add independent source adapters and claim-specific reproducible checks before any evidence can be elevated beyond claimed.
+12. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
 
 ## Lifecycle rules
 
-Lifecycle labels are app-defined, not Montra status. Arriving means a candidate record exists. Seeding is shown only when a verified Elysium contract and v4 pool are observed and StateView confirms non-zero current active liquidity. Open can be established when a block-timestamped swap is directly observed within the last seven days and current active liquidity is confirmed. Seeding requires a complete, untruncated seven-day window with no recent swap; if the bounded RPC scan cannot establish that absence, lifecycle remains Unknown. These are app-defined research labels, not Montra status. Failed or missing checks remain unknown, not negative findings.
+Lifecycle labels are app-defined, not Montra status. Arriving means a candidate record exists. Seeding is shown only when a verified Elysium contract and v4 pool are observed and StateView confirms non-zero current active liquidity. Open can be established when a block-timestamped swap is directly observed within the last seven days and current active liquidity is confirmed. Seeding requires a complete, untruncated seven-day window with no recent swap. The current verifier is capped at 10,000 Elysium blocks, far shorter than seven days at this chain's block cadence, so it cannot establish that absence by itself; without separately supplied complete-window evidence, lifecycle remains Unknown. These are app-defined research labels, not Montra status. Failed or missing checks remain unknown, not negative findings.
 
 ## Bridge verification boundary
 

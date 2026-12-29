@@ -1,1 +1,1 @@
-export function compareObservations(a:unknown,b:unknown):"Matches"|"Changed"; export function validateV4Observation(value:unknown):boolean; export function deriveLifecycle(events:any[],now?:number):"UNKNOWN"|"ARRIVING"|"SEEDING"|"OPEN";
+export function decodeSignedInteger(hex:string,bits:number):string; export function compareObservations(a:unknown,b:unknown):"Matches"|"Changed"; export function validateV4Observation(value:unknown):boolean; export function deriveLifecycle(events:any[],now?:number):"UNKNOWN"|"ARRIVING"|"SEEDING"|"OPEN";

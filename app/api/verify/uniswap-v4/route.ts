@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { decodeSignedInteger } from "@/lib/evidence-engine.mjs";
 
 const RPC_URL = "https://rpc.elysium.kinetiq.xyz";
 const CHAIN_ID = 99901;
@@ -16,11 +17,6 @@ const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 const HEX_RE = /^0x[0-9a-f]+$/i;
 const word = (data: string, index: number) => data.slice(2 + index * 64, 2 + (index + 1) * 64);
 const addressFromTopic = (value: string) => "0x" + value.slice(-40);
-const signed = (hex: string, bits: number) => {
-  const value = BigInt("0x" + hex);
-  const sign = BigInt(1) << BigInt(bits - 1);
-  return (value & sign) !== BigInt(0) ? (value - (BigInt(1) << BigInt(bits))).toString() : value.toString();
-};
 async function rpc(method: string, params: unknown[]): Promise<unknown> {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -141,14 +137,14 @@ export async function POST(request: NextRequest) {
       let lastSwapTimestamp: number | null = null;
       if (lastSwap?.blockNumber) { try { const block = await rpc("eth_getBlockByNumber", [lastSwap.blockNumber, false]) as { timestamp?: string } | null; if (block?.timestamp && HEX_RE.test(block.timestamp)) lastSwapTimestamp = Number(BigInt(block.timestamp)); } catch { lastSwapTimestamp = null; } }
       const netLiquidityDelta = poolLiquidity.reduce((sum, log) => {
-        try { return sum + BigInt(signed(word(log.data || "0x", 2), 256)); } catch { return sum; }
+        try { return sum + BigInt(decodeSignedInteger(word(log.data || "0x", 2), 256)); } catch { return sum; }
       }, BigInt(0));
       return {
         poolId: id,
         currency0: addressFromTopic(init.topics?.[2] || "0x" + "0".repeat(64)),
         currency1: addressFromTopic(init.topics?.[3] || "0x" + "0".repeat(64)),
         fee: data.length >= 2 + 64 ? Number(BigInt("0x" + word(data, 0))) : null,
-        tickSpacing: data.length >= 2 + 128 ? Number(BigInt(signed(word(data, 1), 24))) : null,
+        tickSpacing: data.length >= 2 + 128 ? Number(BigInt(decodeSignedInteger(word(data, 1), 24))) : null,
         hooks: data.length >= 2 + 192 ? "0x" + word(data, 2).slice(-40) : null,
         initializedAtBlock: init.blockNumber || null,
         liquidityChangeEvents: poolLiquidity.length,
@@ -156,8 +152,8 @@ export async function POST(request: NextRequest) {
         lastSwap: lastSwap ? {
           blockNumber: lastSwap.blockNumber || null,
           transactionHash: lastSwap.transactionHash || null,
-          amount0Raw: signed(word(swapData, 0), 128),
-          amount1Raw: signed(word(swapData, 1), 128),
+          amount0Raw: decodeSignedInteger(word(swapData, 0), 128),
+          amount1Raw: decodeSignedInteger(word(swapData, 1), 128),
           activeLiquidityAtLastSwap: BigInt("0x" + word(swapData, 3)).toString(),
           fee: Number(BigInt("0x" + word(swapData, 5))), timestamp: lastSwapTimestamp,
         } : null,
