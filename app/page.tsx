@@ -1,5 +1,5 @@
 import Link from "next/link";
-import MontraMarketFeed from "./montra-market-feed";
+import ListingsDashboard from "./listings-dashboard";
 
 const stages = [
   { n: "01", name: "Arriving", color: "blue", desc: "Identify the home-chain asset and independently establish its Elysium representation." },
@@ -48,21 +48,7 @@ export default function Home() {
         </aside>
       </section>
 
-      <MontraMarketFeed />
-
-      <section className="radar-stats" aria-label="Current coverage">
-        <article><span>LISTINGS INDEXED</span><strong>—</strong><small>Feed not connected</small></article>
-        <article><span>ARRIVING</span><strong>—</strong><small>Awaiting source data</small></article>
-        <article><span>SEEDING</span><strong>—</strong><small>Awaiting source data</small></article>
-        <article><span>OPEN MARKETS</span><strong>—</strong><small>Awaiting source data</small></article>
-        <article className="stats-note"><span>DATA INTEGRITY</span><strong><i/> NO INVENTED RECORDS</strong><small>Unavailable data stays unavailable.</small></article>
-      </section>
-
-      <section className="radar-section" id="explorer">
-        <div className="radar-section-head"><div><p className="radar-kicker">01 / LISTING EXPLORER</p><h2>Explore the <em>pipeline.</em></h2></div><div className="radar-section-meta">LIVE SOURCE <b className="yellow-text">NOT CONNECTED</b></div></div>
-        <div className="explorer-toolbar"><div className="explorer-tabs"><button className="active" type="button">ALL LISTINGS</button><button type="button" disabled>ARRIVING</button><button type="button" disabled>SEEDING</button><button type="button" disabled>OPEN</button></div><span className="explorer-count">0 VERIFIED RECORDS FROM CONNECTED SOURCES</span></div>
-        <div className="explorer-table-wrap"><table className="explorer-table"><thead><tr><th>ASSET / PROJECT</th><th>STAGE</th><th>REPRESENTATION</th><th>MARKET EVIDENCE</th><th>LAST VERIFIED</th></tr></thead><tbody><tr><td colSpan={5}><div className="explorer-empty"><span className="empty-mark">⌕</span><strong>No listing records to display</strong><p>The public Listings source is not connected yet. We will not fill this table with guessed projects or unverified market data.</p><Link href="/methodology">HOW RECORDS ARE VERIFIED ↗</Link></div></td></tr></tbody></table></div>
-      </section>
+      <ListingsDashboard />
 
       <section className="radar-section" id="journey">
         <div className="radar-section-head"><div><p className="radar-kicker">02 / LISTING LIFECYCLE</p><h2>From arrival to <em>open market.</em></h2></div><p className="radar-section-description">Independent research labels. Not official Montra statuses.</p></div>
