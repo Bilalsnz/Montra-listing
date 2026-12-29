@@ -38,7 +38,7 @@ Important semantics:
 - **Not detected** means configured public checks found no evidence at the time checked; it does not prove an event never happened.
 - Pool existence does not prove adequate liquidity.
 - A project claim never proves Montra approval or official listing membership.
-- Official membership requires an authoritative public Montra registry or equivalent source once available.
+- Official membership requires an authoritative public Montra registry or equivalent source once available. Montra's public Listings documentation describes canonical HyperEVM-to-Elysium routing and lock/mint or burn/mint models, but that description alone does not establish a candidate's exact home/Elysium token mapping or backing. Per-token bridge verification remains unavailable until an authoritative mapping and independently reconcilable origin/destination evidence can be checked.
 
 ## Dossier privacy and limitations
 
@@ -66,6 +66,10 @@ npm run dev
 9. [x] Add categorized evidence and individual shareable candidate readiness snapshots.
 10. [ ] Add independent source adapters and claim-specific reproducible checks before any evidence can be elevated beyond claimed.
 11. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
+
+## Bridge verification boundary
+
+Montra's public Listings documentation describes possible bridge routes and representation models (including lock-and-mint and burn-and-mint). It does not publish a universal mapping for every candidate token. The app therefore does not infer a bridge route or token equivalence from matching metadata. Candidate-specific mappings remain **Not independently established** unless an authoritative route-specific source and origin/destination evidence are available. Reference: https://montralaunch.com/docs/listings
 
 ## Uniswap v4 deployment reference
 
