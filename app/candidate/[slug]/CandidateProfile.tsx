@@ -37,7 +37,15 @@ function decode(value: string): Snapshot | null {
       return item.candidate === parsed.candidate && typeof item.id === "string" &&
         (item.action === "evidence_added" || item.action === "status_changed") && typeof item.claim === "string" &&
         typeof item.createdAt === "string" && typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) &&
-        typeof item.proves === "string" && (item.confidence === "claimed" || (item.confidence === "verified" &&\n          item.action === "evidence_added" && !!item.verification &&\n          (item.verification.method === "elysium_rpc" || item.verification.method === "home_chain_rpc") &&\n          typeof item.verification.network === "string" && Number.isInteger(item.verification.chainId) &&\n          /^0x[0-9a-fA-F]{40}$/.test(item.verification.address) && typeof item.verification.contractFound === "boolean" &&\n          typeof item.verification.checkedAt === "string" &&\n          (item.verification.symbol === null || typeof item.verification.symbol === "string") &&\n          (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&\n          (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string")));
+        typeof item.proves === "string" && (item.confidence === "claimed" || (item.confidence === "verified" &&
+          item.action === "evidence_added" && !!item.verification &&
+          (item.verification.method === "elysium_rpc" || item.verification.method === "home_chain_rpc") &&
+          typeof item.verification.network === "string" && Number.isInteger(item.verification.chainId) &&
+          /^0x[0-9a-fA-F]{40}$/.test(item.verification.address) && typeof item.verification.contractFound === "boolean" &&
+          typeof item.verification.checkedAt === "string" &&
+          (item.verification.symbol === null || typeof item.verification.symbol === "string") &&
+          (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&
+          (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string")));
     });
     return { format: parsed.format, version: 1, candidate: parsed.candidate, createdAt: parsed.createdAt, events };
   } catch { return null; }
@@ -71,7 +79,10 @@ export default function CandidateProfile({ slug }: { slug: string }) {
     <section className="page-intro"><p className="eyebrow">PROFILE NOT AVAILABLE</p><h1>Link data<br/><em>not found.</em></h1><p>This share link does not contain a readable candidate snapshot. Ask the sender to generate a fresh profile link from their candidate evidence ledger.</p><Link className="button button-primary" href="/dossier">Open project workspace ↗</Link></section>
   </main>;
 
-  const evidenceItems = snapshot.events.filter((event) => event.action === "evidence_added");\n  const evidenceCount = evidenceItems.length;\n  const verifiedCount = evidenceItems.filter((event) => event.confidence === "verified").length;\n  const claimedCount = evidenceCount - verifiedCount;
+  const evidenceItems = snapshot.events.filter((event) => event.action === "evidence_added");
+  const evidenceCount = evidenceItems.length;
+  const verifiedCount = evidenceItems.filter((event) => event.confidence === "verified").length;
+  const claimedCount = evidenceCount - verifiedCount;
   const totalActive = report.reduce((sum, item) => sum + item.active, 0);
   const totalDisputed = report.reduce((sum, item) => sum + item.disputed, 0);
   const totalSuperseded = report.reduce((sum, item) => sum + item.superseded, 0);
