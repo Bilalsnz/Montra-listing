@@ -125,7 +125,12 @@ export async function POST(request: NextRequest) {
       const data = init.data || "0x";
       const poolLiquidity = liquidityLogs.filter((log) => log.topics?.[1]?.toLowerCase() === id);
       const poolSwaps = swapLogs.filter((log) => log.topics?.[1]?.toLowerCase() === id)
-        .sort((a, b) => BigInt(a.blockNumber || "0x0") < BigInt(b.blockNumber || "0x0") ? -1 : 1);
+        .sort((a, b) => {
+          const blockA = BigInt(a.blockNumber || "0x0"), blockB = BigInt(b.blockNumber || "0x0");
+          if (blockA !== blockB) return blockA < blockB ? -1 : 1;
+          const indexA = BigInt(a.logIndex || "0x0"), indexB = BigInt(b.logIndex || "0x0");
+          return indexA < indexB ? -1 : indexA > indexB ? 1 : 0;
+        });
       const lastSwap = poolSwaps.at(-1);
       const swapData = lastSwap?.data || "0x";
       const netLiquidityDelta = poolLiquidity.reduce((sum, log) => {
