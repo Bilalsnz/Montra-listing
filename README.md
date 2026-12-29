@@ -13,8 +13,10 @@ This is an independent community project. It is not an official Montra product, 
 - Verification-first homepage with an honest empty state (no fabricated listings or sample market data).
 - Public verification methodology at `/methodology`.
 - Project dossier builder at `/dossier`, with shareable URL-fragment dossiers and downloadable Markdown export.
-- Read-only Elysium token check at `/api/verify/elysium-token`: verifies RPC chain ID 99901, contract bytecode, and available ERC-20 metadata.\n- Read-only home-chain token check at `/api/verify/home-token`: supports Ethereum, BNB Smart Chain, Arbitrum One, Polygon, and Base through fixed RPC allowlists; verifies expected chain ID, bytecode, and available ERC-20 metadata.
-- Typed listing-candidate, sourced-field, evidence, confidence, and verification-check domain models.\n- Local candidate evidence ledger at the bottom of `/dossier`, with append-style evidence notes, dispute/supersede events, JSON export/import, and browser-local storage.
+- Read-only Elysium token check at `/api/verify/elysium-token`: verifies RPC chain ID 99901, contract bytecode, and available ERC-20 metadata.
+- Read-only home-chain token check at `/api/verify/home-token`: supports Ethereum, BNB Smart Chain, Arbitrum One, Polygon, and Base through fixed RPC allowlists; verifies expected chain ID, bytecode, and available ERC-20 metadata.
+- Typed listing-candidate, sourced-field, evidence, confidence, and verification-check domain models.
+- Local candidate evidence ledger at the bottom of `/dossier`, with append-style evidence notes, dispute/supersede events, JSON export/import, and browser-local storage.
 - Conservative confidence helpers; project-submitted information cannot independently become corroborated or verified.
 
 ## Data integrity model
@@ -58,7 +60,8 @@ npm run dev
 5. [x] Add read-only home-chain token checks using an explicit RPC allowlist for five EVM networks.
 6. [ ] Confirm authoritative public Listings registry and contract addresses before adding automatic membership/stage detection.
 7. [ ] Add bridge-specific representation checks and Uniswap v4 verification only after identifying authoritative contracts/events.
-8. [x] Add a local append-style evidence timeline with JSON backup/restore.\n9. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
+8. [x] Add a local append-style evidence timeline with JSON backup/restore.
+9. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
 
 ## Stack
 
