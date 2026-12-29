@@ -162,10 +162,28 @@ export async function POST(request: NextRequest) {
     }));
     let fromBlockTimestamp: number | null = null, latestBlockTimestamp: number | null = null;
     try { const [fromBlock, latestBlock] = await Promise.all([rpc("eth_getBlockByNumber", ["0x" + requested.toString(16), false]), rpc("eth_getBlockByNumber", [latestHex, false])]) as Array<{ timestamp?: string } | null>; if (fromBlock?.timestamp && HEX_RE.test(fromBlock.timestamp)) fromBlockTimestamp = Number(BigInt(fromBlock.timestamp)); if (latestBlock?.timestamp && HEX_RE.test(latestBlock.timestamp)) latestBlockTimestamp = Number(BigInt(latestBlock.timestamp)); } catch { /* missing timestamps mean incomplete coverage */ }
-    const windowComplete = fromBlockTimestamp !== null && latestBlockTimestamp !== null && fromBlockTimestamp <= Math.floor(Date.now() / 1000) - 7 * 86400;
+    const checkedAtSeconds = Math.floor(Date.now() / 1000);
+    const coverageSeconds = fromBlockTimestamp !== null && latestBlockTimestamp !== null
+      ? Math.max(0, latestBlockTimestamp - fromBlockTimestamp) : null;
+    const windowComplete = coverageSeconds !== null &&
+      fromBlockTimestamp! <= checkedAtSeconds - 7 * 86400 &&
+      latestBlockTimestamp! >= checkedAtSeconds - 15 * 60;
+    const coverage = {
+      fromBlock: "0x" + requested.toString(16),
+      toBlock: latestHex,
+      blocksScanned: Number(latest - requested + BigInt(1)),
+      fromTimestamp: fromBlockTimestamp,
+      toTimestamp: latestBlockTimestamp,
+      fromIso: fromBlockTimestamp === null ? null : new Date(fromBlockTimestamp * 1000).toISOString(),
+      toIso: latestBlockTimestamp === null ? null : new Date(latestBlockTimestamp * 1000).toISOString(),
+      durationSeconds: coverageSeconds,
+      durationHours: coverageSeconds === null ? null : Math.round(coverageSeconds / 3600 * 100) / 100,
+      sevenDayCoverageComplete: windowComplete,
+    };
     return NextResponse.json({
       network: "Elysium", chainId: CHAIN_ID, address, poolManager: POOL_MANAGER,
       searchedFromBlock: "0x" + requested.toString(16), searchedToBlock: latestHex,
+      coverage,
       poolCountDetected: allPools.length, resultsTruncated: allPools.length > selected.length,
       pools, checkedAt: new Date().toISOString(), windowComplete, fromBlockTimestamp, latestBlockTimestamp, stateView: STATE_VIEW,
       limitations: [
