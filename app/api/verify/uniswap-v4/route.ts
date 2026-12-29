@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decodeSignedInteger } from "@/lib/evidence-engine.mjs";
+import { rpcCall } from "@/lib/rpc-client.mjs";
 
 const RPC_URL = process.env.ELYSIUM_RPC_URL || "https://rpc.elysium.kinetiq.xyz";
 const CHAIN_ID = 99901;
@@ -20,33 +21,19 @@ const addressFromTopic = (value: string) => "0x" + value.slice(-40);
 async function rpc(method: string, params: unknown[]): Promise<unknown> {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const response = await fetch(RPC_URL, {
-        method: "POST", headers: { "content-type": "application/json", "accept": "application/json", "user-agent": "MontraListings/1.0" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-        cache: "no-store", signal: AbortSignal.timeout(10000),
-      });
-      if ((response.status === 429 || response.status >= 500) && attempt < 2) {
+      return await rpcCall(RPC_URL, method, params, { timeoutMs: 10000 });
+    } catch (error) {
+      const status = error && typeof error === "object" && "status" in error ? Number(error.status) : 0;
+      const message = error instanceof Error ? error.message : "";
+      if ((status === 429 || status >= 500 || /rate limit|too many requests/i.test(message)) && attempt < 2) {
         await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
         continue;
       }
-      if (response.status === 429) throw new Error("Elysium RPC rate limited the request; retry later.");
-      if (!response.ok) throw new Error("Elysium RPC returned an HTTP error.");
-      const data = await response.json() as RpcResponse;
-      if (data.error) {
-        const message = data.error.message || "Elysium RPC request failed.";
-        if (/rate limit|too many requests/i.test(message) && attempt < 2) {
-          await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
-          continue;
-        }
-        throw new Error(message);
-      }
-      if (!("result" in data)) throw new Error("Elysium RPC returned no result.");
-      return data.result;
-    } catch (error) {
       if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") && attempt < 1) {
         await new Promise((resolve) => setTimeout(resolve, 200));
         continue;
       }
+      if (status === 429) throw new Error("Elysium RPC rate limited the request; retry later.");
       throw error;
     }
   }
@@ -88,7 +75,7 @@ export async function POST(request: NextRequest) {
     const latest = BigInt(latestHex);
     const requested = "fromBlock" in body && typeof body.fromBlock === "string" && HEX_RE.test(body.fromBlock)
       ? BigInt(body.fromBlock) : (latest > BigInt(5000) ? latest - BigInt(5000) : BigInt(0));
-    if (requested > latest || latest - requested > BigInt(10000)) {
+    if (requested > latest || latest - requested >= BigInt(10000)) {
       return NextResponse.json({ error: "Choose a fromBlock within the latest 10,000 blocks." }, { status: 400 });
     }
     const addressTopic = "0x" + address.slice(2).toLowerCase().padStart(64, "0");
@@ -162,11 +149,32 @@ export async function POST(request: NextRequest) {
     }));
     let fromBlockTimestamp: number | null = null, latestBlockTimestamp: number | null = null;
     try { const [fromBlock, latestBlock] = await Promise.all([rpc("eth_getBlockByNumber", ["0x" + requested.toString(16), false]), rpc("eth_getBlockByNumber", [latestHex, false])]) as Array<{ timestamp?: string } | null>; if (fromBlock?.timestamp && HEX_RE.test(fromBlock.timestamp)) fromBlockTimestamp = Number(BigInt(fromBlock.timestamp)); if (latestBlock?.timestamp && HEX_RE.test(latestBlock.timestamp)) latestBlockTimestamp = Number(BigInt(latestBlock.timestamp)); } catch { /* missing timestamps mean incomplete coverage */ }
-    const windowComplete = fromBlockTimestamp !== null && latestBlockTimestamp !== null && fromBlockTimestamp <= Math.floor(Date.now() / 1000) - 7 * 86400;
+    const checkedAtSeconds = Math.floor(Date.now() / 1000);
+    const coverageSeconds = fromBlockTimestamp !== null && latestBlockTimestamp !== null
+      ? Math.max(0, latestBlockTimestamp - fromBlockTimestamp) : null;
+    const sevenDayTimeCoverageComplete = coverageSeconds !== null &&
+      fromBlockTimestamp! <= checkedAtSeconds - 7 * 86400 &&
+      latestBlockTimestamp! >= checkedAtSeconds - 15 * 60;
+    const resultsTruncated = allPools.length > selected.length;
+    const windowComplete = sevenDayTimeCoverageComplete && !resultsTruncated;
+    const coverage = {
+      fromBlock: "0x" + requested.toString(16),
+      toBlock: latestHex,
+      blocksScanned: Number(latest - requested + BigInt(1)),
+      fromTimestamp: fromBlockTimestamp,
+      toTimestamp: latestBlockTimestamp,
+      fromIso: fromBlockTimestamp === null ? null : new Date(fromBlockTimestamp * 1000).toISOString(),
+      toIso: latestBlockTimestamp === null ? null : new Date(latestBlockTimestamp * 1000).toISOString(),
+      durationSeconds: coverageSeconds,
+      durationHours: coverageSeconds === null ? null : Math.round(coverageSeconds / 3600 * 100) / 100,
+      sevenDayTimeCoverageComplete,
+      sevenDayCoverageComplete: windowComplete,
+    };
     return NextResponse.json({
       network: "Elysium", chainId: CHAIN_ID, address, poolManager: POOL_MANAGER,
       searchedFromBlock: "0x" + requested.toString(16), searchedToBlock: latestHex,
-      poolCountDetected: allPools.length, resultsTruncated: allPools.length > selected.length,
+      coverage,
+      poolCountDetected: allPools.length, resultsTruncated,
       pools, checkedAt: new Date().toISOString(), windowComplete, fromBlockTimestamp, latestBlockTimestamp, stateView: STATE_VIEW,
       limitations: [
         "Only pools initialized in the searched block range and emitting from the documented Uniswap v4 PoolManager are included.",

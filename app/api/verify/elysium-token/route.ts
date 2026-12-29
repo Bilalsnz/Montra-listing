@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rpcCall } from "@/lib/rpc-client.mjs";
 
 const RPC_URL = process.env.ELYSIUM_RPC_URL || "https://rpc.elysium.kinetiq.xyz";
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -18,16 +19,7 @@ function slotAddress(value: unknown): string | null {
 
 
 async function rpc(method: string, params: unknown[]): Promise<unknown> {
-  const response = await fetch(RPC_URL, {
-    method: "POST", headers: { "content-type": "application/json", "accept": "application/json", "user-agent": "MontraListings/1.0" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    cache: "no-store", signal: AbortSignal.timeout(9000),
-  });
-  if (!response.ok) throw new Error("The configured Elysium RPC returned an HTTP error.");
-  const data = await response.json() as RpcResult;
-  if (data.error) throw new Error(data.error.message || "Elysium RPC request failed.");
-  if (!("result" in data)) throw new Error("The configured Elysium RPC returned no result.");
-  return data.result;
+  return rpcCall(RPC_URL, method, params, { timeoutMs: 9000 });
 }
 
 function decodeString(value: unknown): string | null {

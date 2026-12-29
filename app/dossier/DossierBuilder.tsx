@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { encodeBase64Json, decodeBase64Json } from "@/lib/share-codec.mjs";
 
 type CheckResult = {
   chainId: number;
@@ -46,21 +47,11 @@ const fields: { key: keyof Dossier; label: string; placeholder: string; required
   { key: "contact", label: "Project contact", placeholder: "Public email or contact page" },
 ];
 
-function encode(value: Dossier) {
-  const bytes = new TextEncoder().encode(JSON.stringify(value));
-  let binary = "";
-  bytes.forEach((b) => binary += String.fromCharCode(b));
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
+function encode(value: Dossier) { return encodeBase64Json(value, "base64url"); }
 function decode(value: string): Dossier | null {
-  try {
-    const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
-    const binary = atob(base64);
-    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-    const parsed = JSON.parse(new TextDecoder().decode(bytes));
-    if (!parsed || typeof parsed !== "object" || typeof parsed.projectName !== "string") return null;
-    return { ...empty, ...parsed };
-  } catch { return null; }
+  const parsed = decodeBase64Json(value, "base64url", 1000000);
+  if (!parsed || typeof parsed !== "object" || typeof parsed.projectName !== "string") return null;
+  return { ...empty, ...parsed };
 }
 
 export default function DossierBuilder() {

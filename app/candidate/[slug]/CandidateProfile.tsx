@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { deriveLifecycle } from "../../../lib/evidence-engine.mjs";
+import { decodeBase64Json, downgradeSharedEvidence } from "../../../lib/share-codec.mjs";
 import { useEffect, useMemo, useState } from "react";
 
 type Area = "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
 type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number } };
-type V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; limitations: string[] };
+type V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; coverage?: { blocksScanned: number; fromIso: string | null; toIso: string | null; durationHours: number | null; sevenDayCoverageComplete: boolean }; limitations: string[] };
 type EvidenceEvent = {
   id: string; candidate: string; action: "evidence_added" | "status_changed"; claim: string;
   sourceUrl: string; sourceType: "project_submission" | "official_announcement" | "public_api" | "onchain" | "manual_review";
@@ -31,9 +32,8 @@ const areas: { id: Area; label: string; guidance: string }[] = [
 function decode(value: string): Snapshot | null {
   if (value.length > 2800000) return null;
   try {
-    const binary = atob(value);
-    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    const parsed = decodeBase64Json(value, "standard", 2800000);
+    if (!parsed) return null;
     if (parsed?.format !== "montra-listings-candidate-profile" || parsed?.version !== 1 ||
       typeof parsed.candidate !== "string" || parsed.candidate.length === 0 || parsed.candidate.length > 120 ||
       typeof parsed.createdAt !== "string" || Number.isNaN(Date.parse(parsed.createdAt)) ||
@@ -60,7 +60,7 @@ function decode(value: string): Snapshot | null {
     });
     // A share URL is user-controlled snapshot data, not a fresh RPC execution.
     // Preserve the historical observation fields but never inherit its Verified badge.
-    const unconfirmed = events.map((event: EvidenceEvent) => event.confidence === "verified" ? { ...event, confidence: "claimed" as const } : event);
+    const unconfirmed = downgradeSharedEvidence(events) as EvidenceEvent[];
     return { format: parsed.format, version: 1, candidate: parsed.candidate, createdAt: parsed.createdAt, events: unconfirmed };
   } catch { return null; }
 }
@@ -112,7 +112,7 @@ export default function CandidateProfile({ slug }: { slug: string }) {
         {area.entries.length > 0 && <div className="profile-evidence-list">{area.entries.map((event) => <div className="profile-evidence" key={event.id}>
           <div className="profile-evidence-top"><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{event.sourceType.replaceAll("_", " ").toUpperCase()}</span><span>{(currentDisposition(event, snapshot.events) === "active" ? "ACTIVE CLAIM" : currentDisposition(event, snapshot.events).toUpperCase())}</span><time>{new Date(event.createdAt).toLocaleString()}</time></div>
           <p>{event.claim}</p>
-          {event.proves && <small>Stated scope: {event.proves}</small>}{event.v4 && <small>Historical v4 observation · Elysium chain 99901 · blocks {event.v4.searchedFromBlock}–{event.v4.searchedToBlock} · {event.v4.poolCountDetected} pool(s) detected{event.v4.resultsTruncated ? " (truncated)" : ""}. {event.v4.pools.map((pool) => `Pool ${pool.poolId} pairs ${pool.currency0} / ${pool.currency1}; ${pool.liquidityChangeEvents} liquidity events; net event delta ${pool.netLiquidityDeltaFromEvents}; ${pool.lastSwap ? `last swap at block ${pool.lastSwap.blockNumber}` : "no swap observed"}.`).join(" ")}</small>}{event.verification && <small>RPC observation · {event.verification.network} (chain {event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"} · checked {new Date(event.verification.checkedAt).toLocaleString()}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}{event.verification.blockNumber ? ` · block ${event.verification.blockNumber}` : ""}{event.verification.blockHash ? ` · hash ${event.verification.blockHash}` : ""}{event.verification.proxy?.implementation ? ` · EIP-1967 implementation ${event.verification.proxy.implementation}` : ""}{event.verification.proxy?.readStatus ? ` · proxy slots ${event.verification.proxy.readStatus === "complete" ? "all read" : "some reads failed"}` : ""}</small>}
+          {event.proves && <small>Stated scope: {event.proves}</small>}{event.v4 && <small>Historical v4 observation · Elysium chain 99901 · blocks {event.v4.searchedFromBlock}–{event.v4.searchedToBlock} · {event.v4.coverage?.blocksScanned ?? "unknown"} blocks scanned · {event.v4.coverage?.fromIso ?? "start time unavailable"} to {event.v4.coverage?.toIso ?? "end time unavailable"} ({event.v4.coverage?.durationHours ?? "unknown"} hours) · seven-day coverage {event.v4.coverage?.sevenDayCoverageComplete ? "complete" : "NOT established"} · {event.v4.poolCountDetected} pool(s) detected{event.v4.resultsTruncated ? " (truncated)" : ""}. {event.v4.pools.map((pool) => `Pool ${pool.poolId} pairs ${pool.currency0} / ${pool.currency1}; ${pool.liquidityChangeEvents} liquidity events; net event delta ${pool.netLiquidityDeltaFromEvents}; ${pool.lastSwap ? `last swap at block ${pool.lastSwap.blockNumber}` : "no swap observed"}.`).join(" ")}</small>}{event.verification && <small>RPC observation · {event.verification.network} (chain {event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"} · checked {new Date(event.verification.checkedAt).toLocaleString()}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}{event.verification.blockNumber ? ` · block ${event.verification.blockNumber}` : ""}{event.verification.blockHash ? ` · hash ${event.verification.blockHash}` : ""}{event.verification.proxy?.implementation ? ` · EIP-1967 implementation ${event.verification.proxy.implementation}` : ""}{event.verification.proxy?.readStatus ? ` · proxy slots ${event.verification.proxy.readStatus === "complete" ? "all read" : "some reads failed"}` : ""}</small>}
           {event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">Open submitted source ↗</a>}
         </div>)}</div>}
       </article>)}</div>
