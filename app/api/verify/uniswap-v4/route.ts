@@ -167,7 +167,8 @@ export async function POST(request: NextRequest) {
       toIso: latestBlockTimestamp === null ? null : new Date(latestBlockTimestamp * 1000).toISOString(),
       durationSeconds: coverageSeconds,
       durationHours: coverageSeconds === null ? null : Math.round(coverageSeconds / 3600 * 100) / 100,
-      sevenDayTimeCoverageComplete,\n      sevenDayCoverageComplete: windowComplete,
+      sevenDayTimeCoverageComplete,
+      sevenDayCoverageComplete: windowComplete,
     };
     return NextResponse.json({
       network: "Elysium", chainId: CHAIN_ID, address, poolManager: POOL_MANAGER,
