@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 const RPC_URL = "https://rpc.elysium.kinetiq.xyz";
 const CHAIN_ID = 99901;
 const POOL_MANAGER = "0xe2e105d3f7209a9da11f83ccf3e7398a753823f1";
+const STATE_VIEW = "0x27ed73ae0652fdcf71d6793412a7525f32be9dfe";
+const LIQUIDITY_SELECTOR = "0xfa6793d5";
 const TOPICS = {
   initialize: "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438",
   modifyLiquidity: "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec",
@@ -121,7 +123,7 @@ export async function POST(request: NextRequest) {
         swapLogs.push(...swaps);
       }
     }
-    const pools = selected.map(([id, init]) => {
+    const pools = await Promise.all(selected.map(async ([id, init]) => {
       const data = init.data || "0x";
       const poolLiquidity = liquidityLogs.filter((log) => log.topics?.[1]?.toLowerCase() === id);
       const poolSwaps = swapLogs.filter((log) => log.topics?.[1]?.toLowerCase() === id)
@@ -133,6 +135,11 @@ export async function POST(request: NextRequest) {
         });
       const lastSwap = poolSwaps.at(-1);
       const swapData = lastSwap?.data || "0x";
+      let currentLiquidityRaw: string | null = null;
+      let liquidityCheckStatus: "complete" | "failed" = "failed";
+      try { const raw = await rpc("eth_call", [{ to: STATE_VIEW, data: LIQUIDITY_SELECTOR + id.slice(2) }, latestHex]); if (typeof raw !== "string" || !/^0x[0-9a-f]{64}$/i.test(raw)) throw new Error("Malformed StateView result."); currentLiquidityRaw = BigInt(raw).toString(); liquidityCheckStatus = "complete"; } catch { liquidityCheckStatus = "failed"; }
+      let lastSwapTimestamp: number | null = null;
+      if (lastSwap?.blockNumber) { try { const block = await rpc("eth_getBlockByNumber", [lastSwap.blockNumber, false]) as { timestamp?: string } | null; if (block?.timestamp && HEX_RE.test(block.timestamp)) lastSwapTimestamp = Number(BigInt(block.timestamp)); } catch { lastSwapTimestamp = null; } }
       const netLiquidityDelta = poolLiquidity.reduce((sum, log) => {
         try { return sum + BigInt(signed(word(log.data || "0x", 2), 256)); } catch { return sum; }
       }, BigInt(0));
@@ -152,15 +159,19 @@ export async function POST(request: NextRequest) {
           amount0Raw: signed(word(swapData, 0), 128),
           amount1Raw: signed(word(swapData, 1), 128),
           activeLiquidityAtLastSwap: BigInt("0x" + word(swapData, 3)).toString(),
-          fee: Number(BigInt("0x" + word(swapData, 5))),
+          fee: Number(BigInt("0x" + word(swapData, 5))), timestamp: lastSwapTimestamp,
         } : null,
+        currentLiquidityRaw, liquidityCheckStatus,
       };
-    });
+    }));
+    let fromBlockTimestamp: number | null = null, latestBlockTimestamp: number | null = null;
+    try { const [fromBlock, latestBlock] = await Promise.all([rpc("eth_getBlockByNumber", ["0x" + requested.toString(16), false]), rpc("eth_getBlockByNumber", [latestHex, false])]) as Array<{ timestamp?: string } | null>; if (fromBlock?.timestamp && HEX_RE.test(fromBlock.timestamp)) fromBlockTimestamp = Number(BigInt(fromBlock.timestamp)); if (latestBlock?.timestamp && HEX_RE.test(latestBlock.timestamp)) latestBlockTimestamp = Number(BigInt(latestBlock.timestamp)); } catch { /* missing timestamps mean incomplete coverage */ }
+    const windowComplete = fromBlockTimestamp !== null && latestBlockTimestamp !== null && fromBlockTimestamp <= Math.floor(Date.now() / 1000) - 7 * 86400;
     return NextResponse.json({
       network: "Elysium", chainId: CHAIN_ID, address, poolManager: POOL_MANAGER,
       searchedFromBlock: "0x" + requested.toString(16), searchedToBlock: latestHex,
       poolCountDetected: allPools.length, resultsTruncated: allPools.length > selected.length,
-      pools, checkedAt: new Date().toISOString(),
+      pools, checkedAt: new Date().toISOString(), windowComplete, fromBlockTimestamp, latestBlockTimestamp, stateView: STATE_VIEW,
       limitations: [
         "Only pools initialized in the searched block range and emitting from the documented Uniswap v4 PoolManager are included.",
         "The net liquidity delta is the sum of ModifyLiquidity event deltas, not a token amount, TVL, or proof of usable depth.",
