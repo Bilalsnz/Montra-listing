@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const RPC_URL = process.env.ELYSIUM_RPC_URL || "https://rpc.montraxyz.com";
+const RPC_URL = process.env.ELYSIUM_RPC_URL || "https://rpc.elysium.kinetiq.xyz";
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 const SELECTORS = { symbol: "0x95d89b41", decimals: "0x313ce567", totalSupply: "0x18160ddd" };
 
@@ -19,7 +19,7 @@ function slotAddress(value: unknown): string | null {
 
 async function rpc(method: string, params: unknown[]): Promise<unknown> {
   const response = await fetch(RPC_URL, {
-    method: "POST", headers: { "content-type": "application/json" },
+    method: "POST", headers: { "content-type": "application/json", "accept": "application/json", "user-agent": "MontraListings/1.0" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     cache: "no-store", signal: AbortSignal.timeout(9000),
   });
