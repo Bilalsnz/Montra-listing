@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { validateV4Observation, compareObservations } from "../../lib/evidence-engine.mjs";
+import { validateV4Observation, compareObservations, deriveLifecycle } from "../../lib/evidence-engine.mjs";
 import { encodeBase64Json } from "../../lib/share-codec.mjs";
 
 type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; currentLiquidityRaw: string | null; liquidityCheckStatus: "complete" | "failed"; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number; timestamp: number | null } };
@@ -120,6 +120,7 @@ export default function CandidateLedger() {
     }
     return latest;
   }, [events]);
+  const selectedLifecycle = useMemo(() => selectedCandidate === "all" ? null : deriveLifecycle(events.filter((event) => event.candidate === selectedCandidate), Date.now()), [events, selectedCandidate]);
   const visibleEvents = useMemo(
     () => [...events].filter((event) => selectedCandidate === "all" || event.candidate === selectedCandidate).reverse(),
     [events, selectedCandidate],
@@ -339,6 +340,7 @@ export default function CandidateLedger() {
     {message && <p className="form-feedback" role="status">{message}</p>}
     <div className="ledger-timeline"><div className="ledger-timeline-head"><h3>Evidence timeline</h3><span>{visibleEvents.length} shown / {events.length} total</span></div>
       <label className="ledger-filter"><span>FILTER CANDIDATE</span><select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)}><option value="all">All candidates</option>{candidates.map((name) => <option key={name} value={name}>{name}</option>)}</select>{selectedCandidate !== "all" && <><button className="button button-quiet" type="button" onClick={() => shareCandidate(selectedCandidate)}>Share candidate profile ↗</button><button className="button button-quiet" type="button" disabled={checkBusy} onClick={() => recheckWatchlist(selectedCandidate)}>Recheck watchlist ↻</button></>}</label>
+      {selectedCandidate !== "all" && <div className="ledger-warning">INDEPENDENT RESEARCH STAGE · <b>{selectedLifecycle ?? "UNKNOWN"}</b><br/>Derived only from this browser’s active, matching, fresh evidence. This is not an official Montra Listings status. A failed, stale, truncated or mismatched check remains Unknown.</div>}
       {visibleEvents.length === 0 ? <div className="ledger-empty">No candidate evidence recorded yet. Add a note above; an honest empty ledger is better than invented listings.</div> :
         visibleEvents.map((event) => <article className="ledger-event" key={event.id}>
           <div className="ledger-event-top"><strong>{event.candidate}</strong><span>{new Date(event.createdAt).toLocaleString()}</span></div>
