@@ -49,7 +49,10 @@ function isEvent(value: unknown): value is EvidenceEvent {
       (item.verification.blockHash === undefined || /^0x[0-9a-f]{64}$/i.test(item.verification.blockHash)) &&
       (item.verification.dataSource === undefined || typeof item.verification.dataSource === "string") &&
       (item.verification.proxy === undefined || (item.verification.proxy.pattern === "eip1967" &&
-        ["implementation", "admin", "beacon"].every((key) => item.verification && (item.verification[key as "implementation" | "admin" | "beacon"] === null || /^0x[0-9a-f]{40}$/i.test(item.verification[key as "implementation" | "admin" | "beacon"] ?? ""))))));
+        ["implementation", "admin", "beacon"].every((key) => {
+          const address = item.verification?.proxy?.[key as "implementation" | "admin" | "beacon"];
+          return address === null || (typeof address === "string" && /^0x[0-9a-f]{40}$/i.test(address));
+        }))));
 }
 
 export default function CandidateLedger() {

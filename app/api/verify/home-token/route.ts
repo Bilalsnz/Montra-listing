@@ -79,7 +79,8 @@ export async function POST(request: NextRequest) {
     const [implementation, admin, beacon] = await Promise.all([
       readSlot(EIP1967_SLOTS.implementation), readSlot(EIP1967_SLOTS.admin), readSlot(EIP1967_SLOTS.beacon),
     ]);
-    const proxy = { pattern: "eip1967" as const, implementation, admin, beacon };    const checkedAt = new Date().toISOString();
+    const proxy = { pattern: "eip1967" as const, implementation, admin, beacon };
+    const checkedAt = new Date().toISOString();
     if (code === "0x") return NextResponse.json({
       network: selected.name, chainId: selected.chainId, address, contractFound: false, checkedAt,
       blockNumber, blockHash, dataSource: selected.rpc, proxy,

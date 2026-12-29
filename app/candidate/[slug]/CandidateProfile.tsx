@@ -47,7 +47,7 @@ function decode(value: string): Snapshot | null {
           (item.verification.symbol === null || typeof item.verification.symbol === "string") &&
           (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&
           (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string") &&
-          (item.verification.proxy === undefined || item.verification.proxy.pattern === "eip1967"));
+          (item.verification.proxy === undefined || item.verification.proxy.pattern === "eip1967")));
     });
     // A share URL is user-controlled snapshot data, not a fresh RPC execution.
     // Preserve the historical observation fields but never inherit its Verified badge.

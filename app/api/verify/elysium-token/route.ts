@@ -69,12 +69,13 @@ export async function POST(request: NextRequest) {
     if (typeof code !== "string" || !/^0x[0-9a-f]*$/i.test(code)) throw new Error("Elysium RPC returned malformed contract bytecode.");
 
     const readSlot = async (slot: string): Promise<string | null> => {
-      try { return slotAddress(await rpc(RPC_URL, "eth_getStorageAt", [address, slot, blockNumber])); } catch { return null; }
+      try { return slotAddress(await rpc("eth_getStorageAt", [address, slot, blockNumber])); } catch { return null; }
     };
     const [implementation, admin, beacon] = await Promise.all([
       readSlot(EIP1967_SLOTS.implementation), readSlot(EIP1967_SLOTS.admin), readSlot(EIP1967_SLOTS.beacon),
     ]);
-    const proxy = { pattern: "eip1967" as const, implementation, admin, beacon };    const checkedAt = new Date().toISOString();
+    const proxy = { pattern: "eip1967" as const, implementation, admin, beacon };
+    const checkedAt = new Date().toISOString();
     if (code === "0x") return NextResponse.json({
       chainId: 99901, address, contractFound: false, checkedAt, blockNumber, blockHash, dataSource: RPC_URL, proxy,
       note: "No contract bytecode was returned at this address on Elysium at the pinned block. This does not prove the project has no representation on another route or chain.",
