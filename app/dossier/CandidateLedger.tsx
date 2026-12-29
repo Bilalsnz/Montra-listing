@@ -11,7 +11,8 @@ type EvidenceEvent = {
   sourceType: "project_submission" | "official_announcement" | "public_api" | "onchain" | "manual_review";
   proves: string;
   disposition: "active" | "disputed" | "superseded";
-  confidence: "claimed" | "verified";\n  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
+  confidence: "claimed" | "verified";
+  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
   createdAt: string;
   relatedEventId?: string;
   area?: "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
@@ -36,7 +37,14 @@ function isEvent(value: unknown): value is EvidenceEvent {
     ["project_submission", "official_announcement", "public_api", "onchain", "manual_review"].includes(String(item.sourceType)) &&
     typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) && typeof item.proves === "string" &&
     (item.relatedEventId === undefined || typeof item.relatedEventId === "string") &&
-    (item.confidence === "claimed" || (item.confidence === "verified" && item.action === "evidence_added" && !!item.verification &&\n      (item.verification.method === "elysium_rpc" || item.verification.method === "home_chain_rpc") &&\n      typeof item.verification.network === "string" && Number.isInteger(item.verification.chainId) &&\n      /^0x[0-9a-fA-F]{40}$/.test(item.verification.address) && typeof item.verification.contractFound === "boolean" &&\n      typeof item.verification.checkedAt === "string" &&\n      (item.verification.symbol === null || typeof item.verification.symbol === "string") &&\n      (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&\n      (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string")));
+    (item.confidence === "claimed" || (item.confidence === "verified" && item.action === "evidence_added" && !!item.verification &&
+      (item.verification.method === "elysium_rpc" || item.verification.method === "home_chain_rpc") &&
+      typeof item.verification.network === "string" && Number.isInteger(item.verification.chainId) &&
+      /^0x[0-9a-fA-F]{40}$/.test(item.verification.address) && typeof item.verification.contractFound === "boolean" &&
+      typeof item.verification.checkedAt === "string" &&
+      (item.verification.symbol === null || typeof item.verification.symbol === "string") &&
+      (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&
+      (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string")));
 }
 
 export default function CandidateLedger() {
@@ -49,7 +57,11 @@ export default function CandidateLedger() {
   const [proves, setProves] = useState("");
   const [message, setMessage] = useState("");
   const [selectedCandidate, setSelectedCandidate] = useState("all");
-  const [area, setArea] = useState<NonNullable<EvidenceEvent["area"]>>("general");\n  const [checkCandidate, setCheckCandidate] = useState("");\n  const [checkNetwork, setCheckNetwork] = useState("elysium");\n  const [checkAddress, setCheckAddress] = useState("");\n  const [checkBusy, setCheckBusy] = useState(false);
+  const [area, setArea] = useState<NonNullable<EvidenceEvent["area"]>>("general");
+  const [checkCandidate, setCheckCandidate] = useState("");
+  const [checkNetwork, setCheckNetwork] = useState("elysium");
+  const [checkAddress, setCheckAddress] = useState("");
+  const [checkBusy, setCheckBusy] = useState(false);
 
   useEffect(() => {
     try {
