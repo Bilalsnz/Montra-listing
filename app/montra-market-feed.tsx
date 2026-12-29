@@ -92,7 +92,7 @@ export default function MontraMarketFeed() {
       </div>
     </> : !loading && connected ? <p className="market-feed-empty">The source is connected, but the API returned no token records for this page.</p> : loading ? <p className="market-feed-empty">Checking the documented Montra public API…</p> : null}
     <div className="market-feed-foot">
-      <a href="https://montralaunch.com/docs/api" target="_blank" rel="noreferrer">SOURCE DOCUMENTATION ↗</a>
+      <a href="https://montramarkets.xyz/docs/api" target="_blank" rel="noreferrer">SOURCE DOCUMENTATION ↗</a>
       <span>Market discovery only · Not official Listings membership</span>
     </div>
     {feed?.limitations?.map(item => <p className="market-feed-limitation" key={item}>{item}</p>)}
