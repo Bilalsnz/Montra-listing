@@ -44,7 +44,7 @@ function decode(value: string): Snapshot | null {
 }
 
 function currentDisposition(event: EvidenceEvent, all: EvidenceEvent[]) {
-  return all.find((item) => item.action === "status_changed" && item.relatedEventId === event.id)?.disposition ?? event.disposition;
+  return all.filter((item) => item.action === "status_changed" && item.relatedEventId === event.id).at(-1)?.disposition ?? event.disposition;
 }
 
 export default function CandidateProfile({ slug }: { slug: string }) {
@@ -57,7 +57,7 @@ export default function CandidateProfile({ slug }: { slug: string }) {
   }, []);
 
   const report = useMemo(() => areas.map((area) => {
-    const entries = (snapshot?.events ?? []).filter((event) => (event.area ?? "general") === area.id);
+    const entries = (snapshot?.events ?? []).filter((event) => event.action === "evidence_added" && (event.area ?? "general") === area.id);
     const dispositions = entries.map((event) => currentDisposition(event, snapshot?.events ?? []));
     const active = dispositions.filter((value) => value === "active").length;
     const disputed = dispositions.filter((value) => value === "disputed").length;
@@ -71,25 +71,25 @@ export default function CandidateProfile({ slug }: { slug: string }) {
     <section className="page-intro"><p className="eyebrow">PROFILE NOT AVAILABLE</p><h1>Link data<br/><em>not found.</em></h1><p>This share link does not contain a readable candidate snapshot. Ask the sender to generate a fresh profile link from their candidate evidence ledger.</p><Link className="button button-primary" href="/dossier">Open project workspace ↗</Link></section>
   </main>;
 
-  const totalActive = report.reduce((sum, item) => sum + item.active, 0);
+  const evidenceCount = snapshot.events.filter((event) => event.action === "evidence_added").length;\n  const totalActive = report.reduce((sum, item) => sum + item.active, 0);
   const totalDisputed = report.reduce((sum, item) => sum + item.disputed, 0);
   const totalSuperseded = report.reduce((sum, item) => sum + item.superseded, 0);
   return <main className="site-shell candidate-profile">
     <header className="site-nav"><Link className="wordmark" href="/">M✳ MONTRA LISTINGS</Link><span>INDEPENDENT CANDIDATE RECORD</span><Link href="/methodology">Methodology ↗</Link></header>
-    <section className="page-intro profile-intro"><p className="eyebrow">SHAREABLE CANDIDATE PROFILE / EVIDENCE SNAPSHOT</p><h1>{snapshot.candidate}<br/><em>readiness report.</em></h1><p>A public snapshot of the evidence submitted for this candidate. This is an evidence inventory, not a Montra application, approval, listing confirmation, or readiness certification.</p><div className="profile-meta"><span>SNAPSHOT CREATED {new Date(snapshot.createdAt).toLocaleString()}</span><span>{snapshot.events.length} EVIDENCE ITEM(S)</span><span>{totalActive} ACTIVE · {totalDisputed} DISPUTED · {totalSuperseded} SUPERSEDED</span></div></section>
+    <section className="page-intro profile-intro"><p className="eyebrow">SHAREABLE CANDIDATE PROFILE / EVIDENCE SNAPSHOT</p><h1>{snapshot.candidate}<br/><em>readiness report.</em></h1><p>A public snapshot of the evidence submitted for this candidate. This is an evidence inventory, not a Montra application, approval, listing confirmation, or readiness certification.</p><div className="profile-meta"><span>SNAPSHOT CREATED {new Date(snapshot.createdAt).toLocaleString()}</span><span>{evidenceCount} EVIDENCE ITEM(S)</span><span>{totalActive} ACTIVE · {totalDisputed} DISPUTED · {totalSuperseded} SUPERSEDED</span></div></section>
     <section className="profile-trust-banner"><strong>NO AUTOMATIC READINESS SCORE</strong><p>All evidence in this snapshot was manually entered into a local prototype ledger. A source URL or an “on-chain” source label does not independently verify the underlying claim. Every item remains <b>Claimed</b>.</p></section>
     <section className="profile-report"><div className="section-heading"><div><p className="eyebrow">READINESS COVERAGE / BY AREA</p><h2>What is on<br/><em>the record.</em></h2></div><p className="muted">Areas without submitted evidence are marked “No evidence supplied”. That is not proof that the underlying work has not happened.</p></div>
       <div className="profile-area-list">{report.map((area) => <article className="profile-area" key={area.id}>
         <div className="profile-area-head"><div><span>{area.label}</span><small>{area.guidance}</small></div><b>{area.entries.length ? `${area.entries.length} ITEM(S)` : "NO EVIDENCE SUPPLIED"}</b></div>
         {area.entries.length > 0 && <div className="profile-evidence-list">{area.entries.map((event) => <div className="profile-evidence" key={event.id}>
-          <div className="profile-evidence-top"><b>CLAIMED</b><span>{currentDisposition(event, snapshot.events).toUpperCase()}</span><time>{new Date(event.createdAt).toLocaleString()}</time></div>
+          <div className="profile-evidence-top"><b>CLAIMED</b><span>{event.sourceType.replaceAll("_", " ").toUpperCase()}</span><span>{currentDisposition(event, snapshot.events).toUpperCase()}</span><time>{new Date(event.createdAt).toLocaleString()}</time></div>
           <p>{event.claim}</p>
           {event.proves && <small>Stated scope: {event.proves}</small>}
           {event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">Open submitted source ↗</a>}
         </div>)}</div>}
       </article>)}</div>
     </section>
-    <section className="profile-conclusion"><p className="eyebrow">REPORT CONCLUSION</p><h2>Readiness is<br/><em>not certified.</em></h2><p>This snapshot records {snapshot.events.length} submitted evidence item(s): {totalActive} currently active, {totalDisputed} disputed, and {totalSuperseded} superseded by local review events. These local dispositions are not independent findings. No bridge backing, Montra registry membership, Montra approval, market-maker participation, liquidity sufficiency, or trading status is certified by this report.</p><p className="fine-print">SHARE SNAPSHOT · Data is encoded in this URL fragment. Anyone with the link can read it. The snapshot does not update when the sender changes their local ledger; request a new link for updates.</p><Link className="button button-quiet" href="/methodology">Read verification methodology ↗</Link></section>
+    <section className="profile-conclusion"><p className="eyebrow">REPORT CONCLUSION</p><h2>Readiness is<br/><em>not certified.</em></h2><p>This snapshot records {evidenceCount} submitted evidence item(s): {totalActive} currently active, {totalDisputed} disputed, and {totalSuperseded} superseded by local review events. These local dispositions are not independent findings. No bridge backing, Montra registry membership, Montra approval, market-maker participation, liquidity sufficiency, or trading status is certified by this report.</p><p className="fine-print">SHARE SNAPSHOT · Data is encoded in this URL fragment. Anyone with the link can read it. The snapshot does not update when the sender changes their local ledger; request a new link for updates.</p><Link className="button button-quiet" href="/methodology">Read verification methodology ↗</Link></section>
     <footer className="site-footer"><span>M✳ MONTRA LISTINGS</span><span>INDEPENDENT · READ-ONLY · EVIDENCE-LED</span><Link href="/dossier">Prepare a candidate ↗</Link></footer>
   </main>;
 }
