@@ -9,7 +9,7 @@ type EvidenceEvent = {
   sourceUrl: string; sourceType: "project_submission" | "official_announcement" | "public_api" | "onchain" | "manual_review";
   proves: string; disposition: "active" | "disputed" | "superseded"; confidence: "claimed" | "verified";
   createdAt: string; relatedEventId?: string; area?: Area;
-  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
+  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
 };
 type Snapshot = { format: "montra-listings-candidate-profile"; version: 1; candidate: string; createdAt: string; events: EvidenceEvent[] };
 
@@ -48,7 +48,10 @@ function decode(value: string): Snapshot | null {
           (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&
           (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string")));
     });
-    return { format: parsed.format, version: 1, candidate: parsed.candidate, createdAt: parsed.createdAt, events };
+    // A share URL is user-controlled snapshot data, not a fresh RPC execution.
+    // Preserve the historical observation fields but never inherit its Verified badge.
+    const unconfirmed = events.map((event: EvidenceEvent) => event.confidence === "verified" ? { ...event, confidence: "claimed" as const } : event);
+    return { format: parsed.format, version: 1, candidate: parsed.candidate, createdAt: parsed.createdAt, events: unconfirmed };
   } catch { return null; }
 }
 
@@ -90,14 +93,14 @@ export default function CandidateProfile({ slug }: { slug: string }) {
   return <main className="site-shell candidate-profile">
     <header className="site-nav"><Link className="wordmark" href="/">M✳ MONTRA LISTINGS</Link><span>INDEPENDENT CANDIDATE RECORD</span><Link href="/methodology">Methodology ↗</Link></header>
     <section className="page-intro profile-intro"><p className="eyebrow">SHAREABLE CANDIDATE PROFILE / EVIDENCE SNAPSHOT</p><h1>{snapshot.candidate}<br/><em>readiness report.</em></h1><p>A public snapshot of submitted evidence and reproducible public RPC observations. “Verified” applies only to the exact check scope recorded; it is not a Montra application, approval, listing confirmation, or readiness certification.</p><div className="profile-meta"><span>SNAPSHOT CREATED {new Date(snapshot.createdAt).toLocaleString()}</span><span>{evidenceCount} EVIDENCE ITEM(S) · {verifiedCount} VERIFIED CHECK(S)</span><span>{totalActive} ACTIVE · {totalDisputed} DISPUTED · {totalSuperseded} SUPERSEDED</span></div></section>
-    <section className="profile-trust-banner"><strong>NO AUTOMATIC READINESS SCORE</strong><p>Manual entries remain <b>Claimed</b>. Verified entries are generated only by the built-in public RPC checks and certify the narrow chain/address observation recorded with each item. They do not prove token identity across chains, bridge backing, ownership, official registry membership, approval, liquidity, or trading status.</p></section>
+    <section className="profile-trust-banner"><strong>NO AUTOMATIC READINESS SCORE</strong><p>Manual entries remain <b>Claimed</b>. Any RPC observation inside this shared snapshot is historical, user-supplied data and is displayed as <b>Claimed</b> until independently re-run from the project workspace. They do not prove token identity across chains, bridge backing, ownership, official registry membership, approval, liquidity, or trading status.</p></section>
     <section className="profile-report"><div className="section-heading"><div><p className="eyebrow">READINESS COVERAGE / BY AREA</p><h2>What is on<br/><em>the record.</em></h2></div><p className="muted">Areas without submitted evidence are marked “No evidence supplied”. That is not proof that the underlying work has not happened.</p></div>
       <div className="profile-area-list">{report.map((area) => <article className="profile-area" key={area.id}>
         <div className="profile-area-head"><div><span>{area.label}</span><small>{area.guidance}</small></div><b>{area.entries.length ? `${area.entries.length} ITEM(S)` : "NO EVIDENCE SUPPLIED"}</b></div>
         {area.entries.length > 0 && <div className="profile-evidence-list">{area.entries.map((event) => <div className="profile-evidence" key={event.id}>
           <div className="profile-evidence-top"><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{event.sourceType.replaceAll("_", " ").toUpperCase()}</span><span>{(currentDisposition(event, snapshot.events) === "active" ? "ACTIVE CLAIM" : currentDisposition(event, snapshot.events).toUpperCase())}</span><time>{new Date(event.createdAt).toLocaleString()}</time></div>
           <p>{event.claim}</p>
-          {event.proves && <small>Stated scope: {event.proves}</small>}{event.verification && <small>RPC observation · {event.verification.network} (chain {event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"} · checked {new Date(event.verification.checkedAt).toLocaleString()}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}</small>}
+          {event.proves && <small>Stated scope: {event.proves}</small>}{event.verification && <small>RPC observation · {event.verification.network} (chain {event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"} · checked {new Date(event.verification.checkedAt).toLocaleString()}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}{event.verification.blockNumber ? ` · block ${event.verification.blockNumber}` : ""}{event.verification.blockHash ? ` · hash ${event.verification.blockHash}` : ""}</small>}
           {event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">Open submitted source ↗</a>}
         </div>)}</div>}
       </article>)}</div>

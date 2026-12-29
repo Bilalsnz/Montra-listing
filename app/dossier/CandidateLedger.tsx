@@ -12,7 +12,7 @@ type EvidenceEvent = {
   proves: string;
   disposition: "active" | "disputed" | "superseded";
   confidence: "claimed" | "verified";
-  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
+  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
   createdAt: string;
   relatedEventId?: string;
   area?: "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
@@ -44,7 +44,10 @@ function isEvent(value: unknown): value is EvidenceEvent {
       typeof item.verification.checkedAt === "string" &&
       (item.verification.symbol === null || typeof item.verification.symbol === "string") &&
       (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&
-      (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string")));
+      (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string") &&
+      (item.verification.blockNumber === undefined || /^0x[0-9a-f]+$/i.test(item.verification.blockNumber)) &&
+      (item.verification.blockHash === undefined || /^0x[0-9a-f]{64}$/i.test(item.verification.blockHash)) &&
+      (item.verification.dataSource === undefined || typeof item.verification.dataSource === "string")));
 }
 
 export default function CandidateLedger() {
@@ -143,24 +146,35 @@ export default function CandidateLedger() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(isElysium ? { address } : { network: checkNetwork, address }),
+        signal: AbortSignal.timeout(20000),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Public contract check failed.");
-      const network = isElysium ? "Elysium" : data.network;
-      const chainId = Number(data.chainId);
-      const checkedAt = String(data.checkedAt);
-      const contractFound = Boolean(data.contractFound);
+      const data: unknown = await response.json();
+      if (!response.ok) throw new Error(data && typeof data === "object" && "error" in data && typeof data.error === "string" ? data.error : "Public contract check failed.");
+      if (!data || typeof data !== "object") throw new Error("The verifier returned an invalid response.");
+      const result = data as Record<string, unknown>;
+      const expectedChainId = isElysium ? 99901 : ({ ethereum: 1, bsc: 56, arbitrum: 42161, polygon: 137, base: 8453 } as Record<string, number>)[checkNetwork];
+      if (result.address !== address || result.chainId !== expectedChainId || typeof result.contractFound !== "boolean" ||
+          typeof result.checkedAt !== "string" || Number.isNaN(Date.parse(result.checkedAt)) ||
+          typeof result.blockNumber !== "string" || !/^0x[0-9a-f]+$/i.test(result.blockNumber) ||
+          typeof result.blockHash !== "string" || !/^0x[0-9a-f]{64}$/i.test(result.blockHash) ||
+          typeof result.dataSource !== "string") throw new Error("The verifier response failed strict chain, address, block, or timestamp validation.");
+      const network = isElysium ? "Elysium" : typeof result.network === "string" ? result.network : "";
+      if (!network) throw new Error("The verifier did not identify the selected network.");
+      const chainId = expectedChainId;
+      const checkedAt = result.checkedAt;
+      const contractFound = result.contractFound;
       const verification: NonNullable<EvidenceEvent["verification"]> = {
         method: isElysium ? "elysium_rpc" : "home_chain_rpc",
         network, chainId, address, contractFound, checkedAt,
-        symbol: typeof data.symbol === "string" ? data.symbol : null,
-        decimals: Number.isInteger(data.decimals) ? data.decimals : null,
-        totalSupplyRaw: typeof data.totalSupplyRaw === "string" ? data.totalSupplyRaw : null,
+        blockNumber: result.blockNumber, blockHash: result.blockHash, dataSource: result.dataSource,
+        symbol: typeof result.symbol === "string" ? result.symbol : null,
+        decimals: Number.isInteger(result.decimals) ? result.decimals as number : null,
+        totalSupplyRaw: typeof result.totalSupplyRaw === "string" ? result.totalSupplyRaw : null,
       };
       const claimText = contractFound
-        ? `Contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at ${checkedAt}.`
-        : `No contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at ${checkedAt}.`;
-      const scope = "This RPC observation supports only whether bytecode was returned for this exact address on this chain at check time. Any returned ERC-20 metadata calls are recorded separately. It does not establish token ownership, home/Elysium equivalence, bridge backing, registry membership, Montra approval, liquidity, or trading status.";
+        ? `Contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at block ${verification.blockNumber} (${verification.blockHash}).`
+        : `No contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at block ${verification.blockNumber} (${verification.blockHash}).`;
+      const scope = "This RPC observation supports only whether bytecode was returned for this exact address on this chain at check time. Any returned ERC-20 metadata calls are recorded separately. It is pinned to one block and does not establish token ownership, home/Elysium equivalence, bridge backing, registry membership, Montra approval, liquidity, or trading status.";
       setEvents((current) => [...current, {
         id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `ev-${Date.now()}-${Math.random().toString(36).slice(2)}`,
         candidate: name, action: "evidence_added", claim: claimText,
@@ -207,12 +221,12 @@ export default function CandidateLedger() {
     try {
       const parsed = JSON.parse(await file.text());
       if (parsed?.format !== "montra-listings-evidence-ledger" || parsed?.version !== 1 || !Array.isArray(parsed.events)) throw new Error("Unsupported ledger format.");
-      const imported = parsed.events.filter(isEvent) as EvidenceEvent[];
+      const imported = (parsed.events.filter(isEvent) as EvidenceEvent[]).map((item) => item.confidence === "verified" ? { ...item, confidence: "claimed" as const } : item);
       setEvents((current) => {
         const ids = new Set(current.map((item) => item.id));
         return [...current, ...imported.filter((item) => !ids.has(item.id))];
       });
-      setMessage(`Imported ${imported.length} valid event(s); duplicate IDs were ignored.`);
+      setMessage(`Imported ${imported.length} valid event(s); duplicate IDs were ignored. Imported RPC labels were downgraded to Claimed until re-run here.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not import this ledger."); }
   }
 
@@ -242,7 +256,7 @@ export default function CandidateLedger() {
         visibleEvents.map((event) => <article className="ledger-event" key={event.id}>
           <div className="ledger-event-top"><strong>{event.candidate}</strong><span>{new Date(event.createdAt).toLocaleString()}</span></div>
           <p>{event.claim}</p>
-          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}{event.verification && <small>RPC read · {event.verification.network} ({event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}</small>}
+          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}{event.verification && <small>RPC read · {event.verification.network} ({event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}{event.verification.blockNumber ? ` · block ${event.verification.blockNumber}` : ""}{event.verification.blockHash ? ` · hash ${event.verification.blockHash}` : ""}{event.verification.dataSource ? ` · source ${event.verification.dataSource}` : ""}</small>}
           <div className="ledger-review-actions">{!latestDisposition.has(event.id) && <><button type="button" onClick={() => changeStatus(event, "disputed")}>Append dispute</button><button type="button" onClick={() => changeStatus(event, "superseded")}>Mark superseded</button></>}</div></>}
           {event.action === "status_changed" && <div className="ledger-meta"><span>LOCAL REVIEW EVENT</span><b>{event.disposition.toUpperCase()}</b>{event.relatedEventId && <span>Ref: {event.relatedEventId.slice(0, 8)}</span>}</div>}
         </article>)}
