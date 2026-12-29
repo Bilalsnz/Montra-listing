@@ -1,22 +1,85 @@
 import Link from "next/link";
 
 const checks = [
-  ["Official Listings registry", "Not connected", "Waiting for a public authoritative registry or contract address."],
-  ["Elysium market activity", "Not monitored", "No listing-specific market detector is configured yet."],
-  ["Bridge representation", "Not monitored", "A route must be identified before supply can be reconciled."],
+  { name: "Official Listings registry", status: "NOT CONNECTED", tone: "yellow", detail: "No authoritative public registry or confirmed registry contract is configured." },
+  { name: "Elysium market activity", status: "NOT MONITORED", tone: "blue", detail: "No listing-specific market detector is configured yet." },
+  { name: "Bridge representation", status: "NOT ESTABLISHED", tone: "yellow", detail: "A token-specific authoritative route and reconcilable evidence are still required." },
+];
+
+const stages = [
+  { number: "01", name: "Arriving", description: "Identify the home-chain asset, Elysium representation and intended route.", evidence: "Token identity · bridge records", tone: "blue" },
+  { number: "02", name: "Seeding", description: "Observe the relevant market, pool state and current active liquidity.", evidence: "Pool initialization · liquidity events", tone: "green" },
+  { number: "03", name: "Open", description: "Confirm an enabled market through authoritative state or a reproducible trade.", evidence: "Market state · timestamped swaps", tone: "yellow" },
 ];
 
 export default function Home() {
-  return <main className="site-shell">
-    <header className="site-nav"><Link className="wordmark" href="/">M✳ MONTRA LISTINGS</Link><span className="network-pill"><i/> ELYSIUM · CHAIN 99901</span><Link href="/methodology">Methodology ↗</Link></header>
-    <section className="hero-v2">
-      <div className="hero-copy-v2"><p className="eyebrow"><i/> INDEPENDENT LISTING STATUS & READINESS</p><h1>Know what’s<br/><em>arriving.</em></h1><p className="hero-lede">Follow tokens entering the Montra ecosystem — and see the evidence behind every claim about representation, liquidity, and market status.</p><div className="hero-ctas"><a className="button button-primary" href="#status">View verification status <span>↓</span></a><a className="button button-quiet" href="/dossier">Prepare a project ↗</a></div></div>
-      <aside className="hero-stamp"><span>THE RULE</span><strong>NO CLAIM<br/>WITHOUT<br/><em>EVIDENCE.</em></strong><small>Independent community infrastructure<br/>Not an official Montra product</small></aside>
-    </section>
-    <section className="truth-panel" id="status"><div><p className="eyebrow">NETWORK DETECTION / 01</p><h2>Current public status</h2><p className="muted">We will show confirmed activity here when authoritative sources and reproducible checks are available.</p></div><div className="truth-state"><span className="state-dot"/> <strong>Live Listings verification is not connected</strong><small>No authoritative Listings feed configured · No live claims are being made</small></div></section>
-    <section className="section-v2"><div className="section-heading"><div><p className="eyebrow">THE LISTING JOURNEY / 02</p><h2>Three stages.<br/><em>Evidence at every step.</em></h2></div><p className="muted">The published Montra model describes a coordinated path from token arrival to an open market. Our status labels will only advance when evidence supports them.</p></div><div className="stage-grid"><article><span>01 / ARRIVING</span><h3>Representation</h3><p>Identify the home-chain asset, Elysium representation, and intended bridge route. A project claim alone does not prove a completed transfer.</p><b>Evidence: token + bridge records</b></article><article><span>02 / SEEDING</span><h3>Market preparation</h3><p>Check whether the relevant market exists and whether liquidity activity can be observed. A pool existing does not prove sufficient or guaranteed depth.</p><b>Evidence: pool + liquidity events</b></article><article><span>03 / OPEN</span><h3>Trading enabled</h3><p>Confirm that trading is enabled through an authoritative state change or a reproducible first successful trade.</p><b>Evidence: market state + swaps</b></article></div></section>
-    <section className="section-v2 status-section"><div className="section-heading"><div><p className="eyebrow">VERIFICATION COVERAGE / 03</p><h2>What we can prove<br/><em>today.</em></h2></div><Link href="/methodology" className="inline-link">Read verification methodology ↗</Link></div><div className="check-list">{checks.map(([name, status, note])=><div className="check-row" key={name}><div><strong>{name}</strong><small>{note}</small></div><span className="check-badge">{status}</span></div>)}</div><p className="fine-print">“Not monitored” is not the same as “does not exist.” Coverage will be expanded only when the relevant public sources are identified and tested.</p></section>
-    <section className="project-callout" id="project"><div><p className="eyebrow">FOR PROJECT TEAMS / 04</p><h2>Make your plan<br/><em>verifiable.</em></h2><p className="muted">The next step is a shareable project dossier: your token details, public evidence, and a clear list of what remains unverified. It will not submit an application to Montra or imply approval.</p></div><div className="project-card"><span>PROJECT DOSSIER</span><strong>Preparation workspace</strong><p>Project-submitted claims will be kept separate from independent verification results.</p><b>IN DEVELOPMENT</b><Link className="inline-link" href="/dossier">Create a preparation dossier ↗</Link></div></section>
-    <footer className="site-footer"><span>M✳ MONTRA LISTINGS</span><span>INDEPENDENT · READ-ONLY · EVIDENCE-LED</span><Link href="/methodology">How verification works ↗</Link></footer>
-  </main>;
+  return (
+    <main className="radar-shell">
+      <aside className="radar-sidebar">
+        <Link className="radar-brand" href="/"><span className="brand-mark">M✳</span><span>MONTRA<span className="brand-light">LISTINGS</span></span></Link>
+        <div className="sidebar-label">WORKSPACE</div>
+        <nav className="radar-nav">
+          <a className="active" href="#overview"><span>▦</span> Overview <b>01</b></a>
+          <a href="#journey"><span>⌁</span> Listing journey</a>
+          <a href="#coverage"><span>◈</span> Verification coverage</a>
+          <Link href="/dossier"><span>＋</span> Project dossier</Link>
+        </nav>
+        <div className="sidebar-label tools-label">RESOURCES</div>
+        <nav className="radar-nav">
+          <Link href="/methodology"><span>≋</span> Methodology</Link>
+          <a href="#principles"><span>◉</span> Evidence principles</a>
+        </nav>
+        <div className="sidebar-bottom">
+          <span className="sidebar-live-dot" />
+          <div><strong>INDEPENDENT RADAR</strong><small>Public data · Read-only</small></div>
+        </div>
+      </aside>
+
+      <section className="radar-main" id="overview">
+        <header className="radar-topbar">
+          <div className="breadcrumb">MONTRA ECOSYSTEM <span>/</span> LISTINGS INTELLIGENCE</div>
+          <div className="topbar-right"><span className="chain-chip"><i /> ELYSIUM · 99901</span><Link href="/methodology">METHODOLOGY ↗</Link></div>
+        </header>
+
+        <div className="dashboard-content">
+          <section className="dashboard-heading">
+            <div><p className="radar-eyebrow"><span /> INDEPENDENT ECOSYSTEM INTELLIGENCE</p><h1>Listing <em>Radar</em></h1><p className="dashboard-subtitle">A clearer view of token arrival, market preparation and the evidence behind every listing claim.</p></div>
+            <Link className="radar-primary-button" href="/dossier">＋ Prepare a project <span>↗</span></Link>
+          </section>
+
+          <section className="signal-strip" aria-label="Current system status">
+            <div className="signal-icon">⌁</div>
+            <div className="signal-copy"><strong>Verification systems are standing by</strong><span>Live listing discovery is not connected. No listings or market activity are being inferred.</span></div>
+            <span className="signal-state"><i /> AWAITING AUTHORITATIVE SOURCE</span>
+          </section>
+
+          <section className="metric-grid" aria-label="Verification overview">
+            <article className="metric-card"><div className="metric-top"><span>REGISTRY STATUS</span><b className="metric-icon blue">◈</b></div><strong className="metric-word">Unlinked</strong><small>No public registry configured</small><span className="metric-foot blue-text">SOURCE CONNECTION REQUIRED</span></article>
+            <article className="metric-card"><div className="metric-top"><span>MARKET MONITOR</span><b className="metric-icon green">⌁</b></div><strong className="metric-word">Standby</strong><small>Listing-specific detector inactive</small><span className="metric-foot green-text">NO LIVE CLAIMS</span></article>
+            <article className="metric-card"><div className="metric-top"><span>BRIDGE MAPPING</span><b className="metric-icon yellow">⇄</b></div><strong className="metric-word">Unproven</strong><small>Per-token evidence not established</small><span className="metric-foot yellow-text">REQUIRES RECONCILIATION</span></article>
+            <article className="metric-card"><div className="metric-top"><span>DATA MODE</span><b className="metric-icon blue">◉</b></div><strong className="metric-word">Read-only</strong><small>Public RPC observations only</small><span className="metric-foot blue-text">NO WALLET · NO TRANSACTIONS</span></article>
+          </section>
+
+          <section className="dashboard-panel journey-panel" id="journey">
+            <div className="panel-heading"><div><p className="radar-eyebrow">LISTING PIPELINE <span className="panel-index">/ 01</span></p><h2>Three stages. <em>One evidence trail.</em></h2></div><span className="panel-tag">APP-DEFINED RESEARCH LABELS</span></div>
+            <div className="journey-grid">{stages.map(stage => <article className="journey-card" key={stage.number}><div className="journey-card-top"><span className="stage-number">{stage.number}</span><span className={`stage-indicator ${stage.tone}`} /></div><h3>{stage.name}</h3><p>{stage.description}</p><div className="journey-evidence"><span>REQUIRED SIGNAL</span><strong>{stage.evidence}</strong></div></article>)}</div>
+            <p className="panel-note">These labels are independent research states, not official Montra statuses. A stage advances only when its required evidence can be reproduced.</p>
+          </section>
+
+          <section className="dashboard-panel coverage-panel" id="coverage">
+            <div className="panel-heading"><div><p className="radar-eyebrow">SOURCE HEALTH <span className="panel-index">/ 02</span></p><h2>Verification <em>coverage</em></h2></div><Link className="panel-link" href="/methodology">HOW WE VERIFY ↗</Link></div>
+            <div className="coverage-list">{checks.map(check => <article className="coverage-row" key={check.name}><div className="coverage-symbol">◈</div><div className="coverage-detail"><strong>{check.name}</strong><span>{check.detail}</span></div><span className={`coverage-badge ${check.tone}`}>{check.status}</span></article>)}</div>
+            <div className="coverage-foot"><span>LAST CHECK</span><strong>No live listing source configured</strong><span className="coverage-foot-note">A missing source is not evidence that an asset or event does not exist.</span></div>
+          </section>
+
+          <section className="bottom-grid" id="principles">
+            <article className="principle-card"><p className="radar-eyebrow">THE VERIFICATION RULE <span className="panel-index">/ 03</span></p><h2>Nothing is <em>verified</em> by assertion.</h2><p>Every result carries its source, timestamp, exact scope and limitations. Anyone should be able to rerun the check and compare the outcome.</p><Link className="panel-link" href="/methodology">READ THE METHODOLOGY ↗</Link></article>
+            <article className="dossier-card"><div className="dossier-card-icon">＋</div><p className="radar-eyebrow">FOR PROJECT TEAMS</p><h3>Build a verifiable dossier.</h3><p>Organise token details, public evidence and open questions in a shareable preparation workspace. Creating a dossier is not an application or approval.</p><Link href="/dossier" className="radar-primary-button">Open project workspace ↗</Link></article>
+          </section>
+
+          <footer className="radar-footer"><span> M✳ MONTRA LISTINGS</span><span>INDEPENDENT · EVIDENCE-LED · READ-ONLY</span><span>NOT AN OFFICIAL MONTRA PRODUCT</span></footer>
+        </div>
+      </section>
+    </main>
+  );
 }
