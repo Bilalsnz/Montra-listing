@@ -68,13 +68,21 @@ export async function POST(request: NextRequest) {
     const code = await rpc("eth_getCode", [address, blockNumber]);
     if (typeof code !== "string" || !/^0x[0-9a-f]*$/i.test(code)) throw new Error("Elysium RPC returned malformed contract bytecode.");
 
-    const readSlot = async (slot: string): Promise<string | null> => {
-      try { return slotAddress(await rpc("eth_getStorageAt", [address, slot, blockNumber])); } catch { return null; }
+    const readSlot = async (slot: string): Promise<{ address: string | null; readable: boolean }> => {
+      try {
+        const value = await rpc("eth_getStorageAt", [address, slot, blockNumber]);
+        if (typeof value !== "string" || !/^0x[0-9a-f]{64}$/i.test(value)) return { address: null, readable: false };
+        return { address: slotAddress(value), readable: true };
+      } catch { return { address: null, readable: false }; }
     };
-    const [implementation, admin, beacon] = await Promise.all([
+    const [implementationRead, adminRead, beaconRead] = await Promise.all([
       readSlot(EIP1967_SLOTS.implementation), readSlot(EIP1967_SLOTS.admin), readSlot(EIP1967_SLOTS.beacon),
     ]);
-    const proxy = { pattern: "eip1967" as const, implementation, admin, beacon };
+    const proxy = {
+      pattern: "eip1967" as const,
+      implementation: implementationRead.address, admin: adminRead.address, beacon: beaconRead.address,
+      readStatus: [implementationRead, adminRead, beaconRead].every((item) => item.readable) ? "complete" as const : "partial" as const,
+    };
     const checkedAt = new Date().toISOString();
     if (code === "0x") return NextResponse.json({
       chainId: 99901, address, contractFound: false, checkedAt, blockNumber, blockHash, dataSource: RPC_URL, proxy,

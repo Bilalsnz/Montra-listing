@@ -12,7 +12,7 @@ type EvidenceEvent = {
   proves: string;
   disposition: "active" | "disputed" | "superseded";
   confidence: "claimed" | "verified";
-  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; proxy?: { pattern: "eip1967"; implementation: string | null; admin: string | null; beacon: string | null }; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
+  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; proxy?: { pattern: "eip1967"; implementation: string | null; admin: string | null; beacon: string | null; readStatus?: "complete" | "partial" }; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
   createdAt: string;
   relatedEventId?: string;
   area?: "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
@@ -61,7 +61,7 @@ function isEvent(value: unknown): value is EvidenceEvent {
       (v.blockHash !== undefined && !/^0x[0-9a-f]{64}$/i.test(v.blockHash)) ||
       (v.dataSource !== undefined && typeof v.dataSource !== "string")) return false;
   if (v.proxy) {
-    if (v.proxy.pattern !== "eip1967") return false;
+    if (v.proxy.pattern !== "eip1967" || (v.proxy.readStatus !== undefined && !["complete", "partial"].includes(v.proxy.readStatus))) return false;
     for (const address of [v.proxy.implementation, v.proxy.admin, v.proxy.beacon]) {
       if (address !== null && !/^0x[0-9a-f]{40}$/i.test(address)) return false;
     }
