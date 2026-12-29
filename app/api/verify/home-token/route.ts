@@ -25,7 +25,7 @@ function slotAddress(value: unknown): string | null {
 
 async function rpc(url: string, method: string, params: unknown[]): Promise<unknown> {
   const response = await fetch(url, {
-    method: "POST", headers: { "content-type": "application/json" },
+    method: "POST", headers: { "content-type": "application/json", "accept": "application/json", "user-agent": "MontraListings/1.0" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     cache: "no-store", signal: AbortSignal.timeout(9000),
   });
