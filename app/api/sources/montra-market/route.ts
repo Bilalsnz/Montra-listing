@@ -26,7 +26,6 @@ async function readJson(path: string): Promise<unknown> {
     method: "GET",
     headers: {
       accept: "application/json",
-      "user-agent": "MontraListings/1.0 (independent read-only market discovery)",
     },
     cache: "no-store",
     signal: AbortSignal.timeout(TIMEOUT_MS),
