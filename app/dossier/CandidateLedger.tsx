@@ -11,7 +11,7 @@ type EvidenceEvent = {
   sourceType: "project_submission" | "official_announcement" | "public_api" | "onchain" | "manual_review";
   proves: string;
   disposition: "active" | "disputed" | "superseded";
-  confidence: "claimed";
+  confidence: "claimed" | "verified";\n  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
   createdAt: string;
   relatedEventId?: string;
   area?: "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
@@ -36,7 +36,7 @@ function isEvent(value: unknown): value is EvidenceEvent {
     ["project_submission", "official_announcement", "public_api", "onchain", "manual_review"].includes(String(item.sourceType)) &&
     typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) && typeof item.proves === "string" &&
     (item.relatedEventId === undefined || typeof item.relatedEventId === "string") &&
-    item.confidence === "claimed";
+    (item.confidence === "claimed" || (item.confidence === "verified" && item.action === "evidence_added" && !!item.verification &&\n      (item.verification.method === "elysium_rpc" || item.verification.method === "home_chain_rpc") &&\n      typeof item.verification.network === "string" && Number.isInteger(item.verification.chainId) &&\n      /^0x[0-9a-fA-F]{40}$/.test(item.verification.address) && typeof item.verification.contractFound === "boolean" &&\n      typeof item.verification.checkedAt === "string" &&\n      (item.verification.symbol === null || typeof item.verification.symbol === "string") &&\n      (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&\n      (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string")));
 }
 
 export default function CandidateLedger() {
@@ -49,7 +49,7 @@ export default function CandidateLedger() {
   const [proves, setProves] = useState("");
   const [message, setMessage] = useState("");
   const [selectedCandidate, setSelectedCandidate] = useState("all");
-  const [area, setArea] = useState<NonNullable<EvidenceEvent["area"]>>("general");
+  const [area, setArea] = useState<NonNullable<EvidenceEvent["area"]>>("general");\n  const [checkCandidate, setCheckCandidate] = useState("");\n  const [checkNetwork, setCheckNetwork] = useState("elysium");\n  const [checkAddress, setCheckAddress] = useState("");\n  const [checkBusy, setCheckBusy] = useState(false);
 
   useEffect(() => {
     try {
@@ -117,6 +117,53 @@ export default function CandidateLedger() {
     setMessage("A new status event was appended. Earlier entries remain in the timeline.");
   }
 
+  async function runContractCheck(event: React.FormEvent) {
+    event.preventDefault();
+    const name = checkCandidate.trim();
+    const address = checkAddress.trim();
+    if (!name) { setMessage("Enter the candidate name for this check."); return; }
+    if (!/^0x[0-9a-fA-F]{40}$/.test(address)) { setMessage("Enter a valid 20-byte EVM contract address."); return; }
+    setCheckBusy(true);
+    setMessage("");
+    try {
+      const isElysium = checkNetwork === "elysium";
+      const response = await fetch(isElysium ? "/api/verify/elysium-token" : "/api/verify/home-token", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(isElysium ? { address } : { network: checkNetwork, address }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Public contract check failed.");
+      const network = isElysium ? "Elysium" : data.network;
+      const chainId = Number(data.chainId);
+      const checkedAt = String(data.checkedAt);
+      const contractFound = Boolean(data.contractFound);
+      const verification: NonNullable<EvidenceEvent["verification"]> = {
+        method: isElysium ? "elysium_rpc" : "home_chain_rpc",
+        network, chainId, address, contractFound, checkedAt,
+        symbol: typeof data.symbol === "string" ? data.symbol : null,
+        decimals: Number.isInteger(data.decimals) ? data.decimals : null,
+        totalSupplyRaw: typeof data.totalSupplyRaw === "string" ? data.totalSupplyRaw : null,
+      };
+      const claimText = contractFound
+        ? `Contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at ${checkedAt}.`
+        : `No contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at ${checkedAt}.`;
+      const scope = "This RPC observation supports only whether bytecode was returned for this exact address on this chain at check time. Any returned ERC-20 metadata calls are recorded separately. It does not establish token ownership, home/Elysium equivalence, bridge backing, registry membership, Montra approval, liquidity, or trading status.";
+      setEvents((current) => [...current, {
+        id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `ev-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        candidate: name, action: "evidence_added", claim: claimText,
+        sourceUrl: "", sourceType: "onchain", proves: scope,
+        disposition: "active", confidence: "verified",
+        area: isElysium ? "elysium_representation" : "home_token",
+        createdAt: new Date().toISOString(), verification,
+      }]);
+      setCheckCandidate(name);
+      setMessage("A timestamped, scope-limited RPC observation was appended as Verified. This verifies only the recorded contract-read result, not the wider project or listing claim.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Public contract check failed.");
+    } finally { setCheckBusy(false); }
+  }
+
   function shareCandidate(name: string) {
     const candidateEvents = events.filter((event) => event.candidate === name);
     const snapshot = {
@@ -159,7 +206,14 @@ export default function CandidateLedger() {
 
   return <section className="ledger-section">
     <div className="ledger-heading"><div><p className="eyebrow">CANDIDATE RECORD / LOCAL EVIDENCE HISTORY</p><h2>Keep a record<br/><em>of every claim.</em></h2><p className="muted">Create a local candidate timeline. New notes and review decisions are appended; previous entries are retained in the exported history.</p></div><div className="ledger-count"><strong>{events.length}</strong><span>EVENTS IN THIS BROWSER</span></div></div>
-    <div className="ledger-warning">LOCAL-ONLY PROTOTYPE · This ledger is stored in this browser, not on a server. It is not tamper-proof, is not shared with Montra, and is not an official listing record. Every manually entered item remains <b>Claimed</b>, including pasted transaction links.</div>
+    <div className="ledger-warning">LOCAL-ONLY PROTOTYPE · This ledger is stored in this browser, not on a server. It is not tamper-proof, is not shared with Montra, and is not an official listing record. Manually entered notes remain <b>Claimed</b>. Automated checks can verify only the narrow RPC observation they actually performed.</div>
+    <form className="ledger-form verification-ledger-form" onSubmit={runContractCheck}>
+      <div className="ledger-form-intro"><p className="eyebrow">REPRODUCIBLE CHECK / PUBLIC EVM RPC</p><h3>Record a contract observation.</h3><p className="muted">Run the existing read-only verifier and append its timestamped result to a candidate profile. A Verified label applies only to the exact chain/address observation below.</p></div>
+      <label className="field"><span>Candidate / project name *</span><input value={checkCandidate} onChange={(e) => setCheckCandidate(e.target.value)} list="ledger-candidates" placeholder="Project name" required/><datalist id="ledger-candidates">{candidates.map((name) => <option key={name} value={name}/>)}</datalist></label>
+      <label className="field"><span>Network</span><select value={checkNetwork} onChange={(e) => setCheckNetwork(e.target.value)}><option value="elysium">Elysium · 99901</option><option value="ethereum">Ethereum · 1</option><option value="bsc">BNB Smart Chain · 56</option><option value="arbitrum">Arbitrum One · 42161</option><option value="polygon">Polygon · 137</option><option value="base">Base · 8453</option></select></label>
+      <label className="field field-wide"><span>Token contract address *</span><input value={checkAddress} onChange={(e) => setCheckAddress(e.target.value)} placeholder="0x…" required/></label>
+      <div className="ledger-actions"><button className="button button-primary" type="submit" disabled={checkBusy}>{checkBusy ? "Checking public RPC…" : "Run check + append verified observation"}</button></div>
+    </form>
     <form className="ledger-form" onSubmit={addEvidence}>
       <label className="field"><span>Candidate / project name *</span><input value={candidate} onChange={(e) => setCandidate(e.target.value)} list="ledger-candidates" placeholder="Project name" required/><datalist id="ledger-candidates">{candidates.map((name) => <option key={name} value={name}/>)}</datalist></label>
       <label className="field"><span>Evidence source type</span><select value={sourceType} onChange={(e) => setSourceType(e.target.value as EvidenceEvent["sourceType"])}><option value="project_submission">Project submission</option><option value="official_announcement">Official public announcement</option><option value="public_api">Public API</option><option value="onchain">On-chain reference supplied</option><option value="manual_review">Manual review note</option></select></label>
@@ -176,7 +230,7 @@ export default function CandidateLedger() {
         visibleEvents.map((event) => <article className="ledger-event" key={event.id}>
           <div className="ledger-event-top"><strong>{event.candidate}</strong><span>{new Date(event.createdAt).toLocaleString()}</span></div>
           <p>{event.claim}</p>
-          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>CLAIMED</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}
+          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}{event.verification && <small>RPC read · {event.verification.network} ({event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}</small>}
           <div className="ledger-review-actions">{!latestDisposition.has(event.id) && <><button type="button" onClick={() => changeStatus(event, "disputed")}>Append dispute</button><button type="button" onClick={() => changeStatus(event, "superseded")}>Mark superseded</button></>}</div></>}
           {event.action === "status_changed" && <div className="ledger-meta"><span>LOCAL REVIEW EVENT</span><b>{event.disposition.toUpperCase()}</b>{event.relatedEventId && <span>Ref: {event.relatedEventId.slice(0, 8)}</span>}</div>}
         </article>)}
