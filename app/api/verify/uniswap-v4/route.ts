@@ -39,7 +39,6 @@ async function rpc(method: string, params: unknown[]): Promise<unknown> {
   }
   throw new Error("Elysium RPC is temporarily unavailable; retry later.");
 }
-}
 async function getLogs(from: bigint, to: bigint, topics: (string | null | string[])[]): Promise<RpcLog[]> {
   try {
     const result = await rpc("eth_getLogs", [{
