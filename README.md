@@ -62,7 +62,8 @@ npm run dev
 4. [x] Add read-only Elysium ERC-20 contract/metadata check (chain ID 99901).
 5. [x] Add read-only home-chain token checks using an explicit RPC allowlist for five EVM networks.
 6. [ ] Confirm authoritative public Listings registry and contract addresses before adding automatic membership/stage detection.
-7. [ ] Add bridge-specific representation checks and Uniswap v4 verification only after identifying authoritative contracts/events.
+7. [x] Add bounded Uniswap v4 verification using the authoritative Elysium PoolManager and StateView deployments and documented event/read interfaces.
+8. [ ] Add candidate-specific bridge representation checks only after authoritative per-token route contracts and reconcilable backing evidence are published.
 8. [x] Add a local append-style evidence timeline with JSON backup/restore.
 9. [x] Add categorized evidence and individual shareable candidate readiness snapshots.
 10. [ ] Add independent source adapters and claim-specific reproducible checks before any evidence can be elevated beyond claimed.
@@ -70,7 +71,7 @@ npm run dev
 
 ## Lifecycle rules
 
-Lifecycle labels are app-defined, not Montra status. Arriving means a candidate record exists. Seeding is shown only when a verified Elysium contract and v4 pool are observed and StateView confirms non-zero current active liquidity. Open additionally requires a complete seven-day event window and a block-timestamped swap within that window. If RPC, StateView, timestamp coverage, or the seven-day window cannot be established, lifecycle is Unknown. These are app-defined research labels, not Montra status. Failed or missing checks remain unknown, not negative findings.
+Lifecycle labels are app-defined, not Montra status. Arriving means a candidate record exists. Seeding is shown only when a verified Elysium contract and v4 pool are observed and StateView confirms non-zero current active liquidity. Open can be established when a block-timestamped swap is directly observed within the last seven days and current active liquidity is confirmed. Seeding requires a complete, untruncated seven-day window with no recent swap; if the bounded RPC scan cannot establish that absence, lifecycle remains Unknown. These are app-defined research labels, not Montra status. Failed or missing checks remain unknown, not negative findings.
 
 ## Bridge verification boundary
 
@@ -82,14 +83,14 @@ Uniswap's official deployment documentation lists Elysium (chain ID 99901) PoolM
 
 ## Pre-deployment checklist
 
-- [ ] Review the complete mobile tap-through on `/`, `/methodology`, `/dossier`, and a generated `/candidate/[slug]` share link.
+- [x] Automated Chromium mobile viewport checks at 360×844, 390×844, and 430×844 on `/`, `/methodology`, `/dossier`, and `/candidate/[slug]`; verify no horizontal overflow, failed routes, or client exceptions. A physical-device pass remains recommended.
 - [ ] Test an existing v1 JSON export and an existing v1 share URL before release; imported/shared RPC observations must remain Claimed until re-run.
-- [ ] Confirm Elysium RPC reports chain ID 99901 and verify a known contract check at a pinned block; verify wrong-chain, timeout, malformed response, and RPC outage behavior.
+- [x] Live Elysium RPC smoke test: chain ID 99901, latest block, PoolManager/StateView bytecode, StateView `getLiquidity(bytes32)` ABI read, block timestamp, and `eth_getLogs` response shape. Unit tests cover wrong-chain and malformed v4 observations; provider timeout/outage behavior remains a separate failure-path check.
 - [ ] Test the Uniswap v4 endpoint with a known pool and a token with no pool; confirm the searched block range is visible and RPC range/rate-limit failures are not presented as empty results.
 - [ ] Confirm no candidate is marked Seeding or Open without the required verified evidence; no bridge equivalence is inferred from metadata.
 - [ ] Confirm shared profile URLs contain no confidential data. They are public, immutable URL-fragment snapshots.
 - [ ] Keep `ELYSIUM_RPC_URL` server-side only. No private keys, wallet connection, transaction signing, paid API, database, or secret in client bundles.
-- [ ] Verify CI build is green and review dependency audit findings before deployment.
+- [x] CI tests, dependency audit, and production build are green on the audit branch; npm audit reports zero vulnerabilities.
 - [ ] Confirm independent-project wording and no Montra approval/listing claims are implied.
 
 ## Stack
