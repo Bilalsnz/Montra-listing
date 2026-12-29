@@ -30,29 +30,35 @@ const sourceLabels: Record<EvidenceEvent["sourceType"], string> = {
 function isEvent(value: unknown): value is EvidenceEvent {
   if (!value || typeof value !== "object") return false;
   const item = value as Partial<EvidenceEvent>;
-  return typeof item.id === "string" && typeof item.candidate === "string" &&
+  const baseValid = typeof item.id === "string" && typeof item.candidate === "string" &&
     (item.action === "evidence_added" || item.action === "status_changed") &&
     typeof item.claim === "string" && typeof item.createdAt === "string" &&
     ["active", "disputed", "superseded"].includes(String(item.disposition)) &&
     ["project_submission", "official_announcement", "public_api", "onchain", "manual_review"].includes(String(item.sourceType)) &&
-    typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) && typeof item.proves === "string" &&
-    (item.relatedEventId === undefined || typeof item.relatedEventId === "string") &&
-    (item.confidence === "claimed" || (item.confidence === "verified" && item.action === "evidence_added" && !!item.verification &&
-      (item.verification.method === "elysium_rpc" || item.verification.method === "home_chain_rpc") &&
-      typeof item.verification.network === "string" && Number.isInteger(item.verification.chainId) &&
-      /^0x[0-9a-fA-F]{40}$/.test(item.verification.address) && typeof item.verification.contractFound === "boolean" &&
-      typeof item.verification.checkedAt === "string" &&
-      (item.verification.symbol === null || typeof item.verification.symbol === "string") &&
-      (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&
-      (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string") &&
-      (item.verification.blockNumber === undefined || /^0x[0-9a-f]+$/i.test(item.verification.blockNumber)) &&
-      (item.verification.blockHash === undefined || /^0x[0-9a-f]{64}$/i.test(item.verification.blockHash)) &&
-      (item.verification.dataSource === undefined || typeof item.verification.dataSource === "string") &&
-      (item.verification.proxy === undefined || (item.verification.proxy.pattern === "eip1967" &&
-        ["implementation", "admin", "beacon"].every((key) => {
-          const address = item.verification?.proxy?.[key as "implementation" | "admin" | "beacon"];
-          return address === null || (typeof address === "string" && /^0x[0-9a-f]{40}$/i.test(address));
-        }))));
+    typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) &&
+    typeof item.proves === "string" &&
+    (item.relatedEventId === undefined || typeof item.relatedEventId === "string");
+  if (!baseValid) return false;
+  if (item.confidence === "claimed") return true;
+  if (item.confidence !== "verified" || item.action !== "evidence_added" || !item.verification) return false;
+  const v = item.verification;
+  if (!["elysium_rpc", "home_chain_rpc"].includes(v.method) ||
+      typeof v.network !== "string" || !Number.isInteger(v.chainId) ||
+      !/^0x[0-9a-fA-F]{40}$/.test(v.address) || typeof v.contractFound !== "boolean" ||
+      typeof v.checkedAt !== "string" || Number.isNaN(Date.parse(v.checkedAt)) ||
+      (v.symbol !== null && typeof v.symbol !== "string") ||
+      (v.decimals !== null && !Number.isInteger(v.decimals)) ||
+      (v.totalSupplyRaw !== null && typeof v.totalSupplyRaw !== "string") ||
+      (v.blockNumber !== undefined && !/^0x[0-9a-f]+$/i.test(v.blockNumber)) ||
+      (v.blockHash !== undefined && !/^0x[0-9a-f]{64}$/i.test(v.blockHash)) ||
+      (v.dataSource !== undefined && typeof v.dataSource !== "string")) return false;
+  if (v.proxy) {
+    if (v.proxy.pattern !== "eip1967") return false;
+    for (const address of [v.proxy.implementation, v.proxy.admin, v.proxy.beacon]) {
+      if (address !== null && !/^0x[0-9a-f]{40}$/i.test(address)) return false;
+    }
+  }
+  return true;
 }
 
 export default function CandidateLedger() {
