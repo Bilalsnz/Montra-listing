@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { deriveLifecycle } from "../../../lib/evidence-engine.mjs";
 import { useEffect, useMemo, useState } from "react";
 
 type Area = "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
@@ -94,9 +95,7 @@ export default function CandidateProfile({ slug }: { slug: string }) {
 
   const evidenceItems = snapshot.events.filter((event) => event.action === "evidence_added");
   const evidenceCount = evidenceItems.length;
-  const hasElysium = evidenceItems.some((event) => event.confidence === "verified" && event.verification?.method === "elysium_rpc" && event.verification.contractFound);
-  const hasV4Pool = evidenceItems.some((event) => event.confidence === "verified" && (event.v4?.poolCountDetected ?? 0) > 0);
-  const lifecycle = hasElysium && hasV4Pool ? "SEEDING" : evidenceCount > 0 ? "ARRIVING" : "UNKNOWN";
+  const lifecycle = deriveLifecycle(snapshot.events as any[]);
   const verifiedCount = evidenceItems.filter((event) => event.confidence === "verified").length;
   const claimedCount = evidenceCount - verifiedCount;
   const totalActive = report.reduce((sum, item) => sum + item.active, 0);
