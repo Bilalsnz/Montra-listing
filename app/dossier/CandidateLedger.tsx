@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { validateV4Observation, compareObservations } from "../../lib/evidence-engine.mjs";
+import { encodeBase64Json } from "../../lib/share-codec.mjs";
 
 type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; currentLiquidityRaw: string | null; liquidityCheckStatus: "complete" | "failed"; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number; timestamp: number | null } };
 type V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; windowComplete: boolean; fromBlockTimestamp: number | null; latestBlockTimestamp: number | null; stateView: string; limitations: string[] };
@@ -275,10 +276,8 @@ export default function CandidateLedger() {
       format: "montra-listings-candidate-profile", version: 1,
       candidate: name, createdAt: new Date().toISOString(), events: candidateEvents,
     };
-    const bytes = new TextEncoder().encode(JSON.stringify(snapshot));
-    let binary = "";
-    bytes.forEach((byte) => binary += String.fromCharCode(byte));
-    const encoded = btoa(binary);
+    // Candidate profile v1 links intentionally retain standard (not URL-safe) base64.
+    const encoded = encodeBase64Json(snapshot, "standard");
     const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "candidate";
     const url = `${window.location.origin}/candidate/${encodeURIComponent(slug)}#profile=${encoded}`;
     navigator.clipboard.writeText(url).then(
