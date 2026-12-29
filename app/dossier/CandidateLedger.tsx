@@ -56,7 +56,7 @@ function isEvent(value: unknown): value is EvidenceEvent {
       typeof v.checkedAt !== "string" || Number.isNaN(Date.parse(v.checkedAt)) ||
       (v.symbol !== null && typeof v.symbol !== "string") ||
       (v.decimals !== null && !Number.isInteger(v.decimals)) ||
-      (v.totalSupplyRaw !== null && (typeof v.totalSupplyRaw !== "string" || !/^\\d+$/.test(v.totalSupplyRaw))) ||
+      (v.totalSupplyRaw !== null && (typeof v.totalSupplyRaw !== "string" || !/^\d+$/.test(v.totalSupplyRaw))) ||
       (v.blockNumber !== undefined && !/^0x[0-9a-f]+$/i.test(v.blockNumber)) ||
       (v.blockHash !== undefined && !/^0x[0-9a-f]{64}$/i.test(v.blockHash)) ||
       (v.dataSource !== undefined && typeof v.dataSource !== "string")) return false;
