@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { validateV4Observation, compareObservations } from "../../lib/evidence-engine.mjs";
 
 type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number } };
 type V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; limitations: string[] };
@@ -208,9 +209,7 @@ export default function CandidateLedger() {
           before.totalSupplyRaw === verification.totalSupplyRaw &&
           before.proxy?.implementation === verification.proxy?.implementation &&
           before.proxy?.admin === verification.proxy?.admin && before.proxy?.beacon === verification.proxy?.beacon;
-        comparison = same
-          ? "Re-run comparison: MATCHES the previous recorded contract and metadata observation (at different pinned blocks)."
-          : "Re-run comparison: CHANGED from the previous recorded contract or metadata observation. Review both timestamps and block hashes.";
+        comparison = `Re-run comparison: ${compareObservations({contractFound:before.contractFound,symbol:before.symbol,decimals:before.decimals,totalSupplyRaw:before.totalSupplyRaw,proxy:before.proxy},{contractFound,symbol:verification.symbol,decimals:verification.decimals,totalSupplyRaw:verification.totalSupplyRaw,proxy:verification.proxy})}. Review both block-pinned records.`;
       }
       const scope = "This RPC observation supports only whether bytecode was returned for this exact address on this chain at check time. Any returned ERC-20 metadata calls are recorded separately. It is pinned to one block and does not establish token ownership, home/Elysium equivalence, bridge backing, registry membership, Montra approval, liquidity, or trading status.";
       setEvents((current) => [...current, {
@@ -240,10 +239,10 @@ export default function CandidateLedger() {
       const result = data as Record<string, unknown>;
       if (result.chainId !== 99901 || result.address !== address || typeof result.checkedAt !== "string" || Number.isNaN(Date.parse(result.checkedAt)) || typeof result.poolManager !== "string" || typeof result.searchedFromBlock !== "string" || typeof result.searchedToBlock !== "string" || !Array.isArray(result.pools) || !Array.isArray(result.limitations) || !Number.isInteger(result.poolCountDetected) || typeof result.resultsTruncated !== "boolean") throw new Error("The v4 response failed strict chain, address, range, or result validation.");
       const observation = result as unknown as V4Observation;
-      if (observation.pools.length > 25 || observation.pools.some((pool) => !pool || typeof pool.poolId !== "string" || !/^0x[0-9a-f]{64}$/i.test(pool.poolId) || !/^0x[0-9a-f]{40}$/i.test(pool.currency0) || !/^0x[0-9a-f]{40}$/i.test(pool.currency1) || typeof pool.netLiquidityDeltaFromEvents !== "string" || !/^[-]?\d+$/.test(pool.netLiquidityDeltaFromEvents))) throw new Error("The v4 response contained an invalid pool observation.");
+      if (!validateV4Observation(result)) throw new Error("The v4 response contained an invalid or forged pool observation.");
       const record: EvidenceEvent = { id: crypto.randomUUID(), candidate: name, action: "evidence_added", claim: `Uniswap v4 PoolManager event scan observed ${observation.poolCountDetected} pool(s) containing ${address} across blocks ${observation.searchedFromBlock}–${observation.searchedToBlock}.`, sourceUrl: "", sourceType: "onchain", proves: observation.limitations.join(" "), disposition: "active", confidence: "verified", area: "liquidity", createdAt: new Date().toISOString(), v4: observation };
       setEvents((current) => [...current, record]);
-      setMessage(`Appended a bounded v4 event observation: ${observation.poolCountDetected} pool(s) detected; ${observation.pools.length} shown. This is not TVL, usable depth, or bridge proof.`);
+      setMessage(`Appended v4 observation: ${observation.poolCountDetected} pool(s); current active liquidity checked; seven-day coverage ${observation.windowComplete ? "complete" : "unknown"}. Not TVL or usable depth.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Uniswap v4 check failed."); }
     finally { setV4Busy(false); }
   }
