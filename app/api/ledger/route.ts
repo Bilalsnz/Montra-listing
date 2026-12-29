@@ -13,19 +13,19 @@ const MAX_EVENTS = 5000;
 type LedgerEvent = Record<string, unknown>;
 
 function config() {
-  const token = process.env.MONTRA_LEDGER_GITHUB_TOKEN;
-  const writeKey = process.env.MONTRA_LEDGER_WRITE_KEY;
-  if (!token || !writeKey) return null;
-  return { token, writeKey };
+  return {
+    token: process.env.MONTRA_LEDGER_GITHUB_TOKEN || "",
+    writeKey: process.env.MONTRA_LEDGER_WRITE_KEY || "",
+  };
 }
 
 async function githubRequest(url: string, init: RequestInit = {}) {
-  const { token } = config()!;
+  const { token } = config();
   const response = await fetch(url, {
     ...init,
     headers: {
       Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       "X-GitHub-Api-Version": "2022-11-28",
       "Content-Type": "application/json",
       ...init.headers,
@@ -75,7 +75,6 @@ async function readLedger() {
 }
 
 export async function GET() {
-  if (!config()) return NextResponse.json({ error: "Shared ledger storage is not configured yet.", configured: false }, { status: 503 });
   try {
     const { events, sha } = await readLedger();
     return NextResponse.json({ events, revision: sha ?? "", configured: true }, { headers: { "Cache-Control": "no-store" } });
@@ -86,7 +85,7 @@ export async function GET() {
 
 export async function PUT(request: NextRequest) {
   const settings = config();
-  if (!settings) return NextResponse.json({ error: "Shared ledger storage is not configured yet." }, { status: 503 });
+  if (!settings.token || !settings.writeKey) return NextResponse.json({ error: "Shared writes are not configured. The owner must add MONTRA_LEDGER_GITHUB_TOKEN and MONTRA_LEDGER_WRITE_KEY in Vercel." }, { status: 503 });
   if (request.headers.get("x-ledger-write-key") !== settings.writeKey) return NextResponse.json({ error: "A valid ledger write key is required." }, { status: 401 });
   const body = await request.json().catch(() => null) as { events?: unknown; revision?: unknown } | null;
   if (!body || !validateEvents(body.events)) return NextResponse.json({ error: "Invalid ledger payload." }, { status: 400 });
