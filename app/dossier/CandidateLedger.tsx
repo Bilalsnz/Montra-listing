@@ -148,9 +148,10 @@ export default function CandidateLedger() {
       <div className="ledger-actions"><button className="button button-primary" type="submit">Append evidence note +</button><button className="button button-quiet" type="button" onClick={exportLedger}>Export full history ↓</button><label className="button button-quiet import-button">Import ledger ↑<input type="file" accept="application/json,.json" onChange={(e) => importLedger(e.target.files?.[0])}/></label></div>
     </form>
     {message && <p className="form-feedback" role="status">{message}</p>}
-    <div className="ledger-timeline"><div className="ledger-timeline-head"><h3>Evidence timeline</h3><span>{events.length} recorded event(s)</span></div>
-      {events.length === 0 ? <div className="ledger-empty">No candidate evidence recorded yet. Add a note above; an honest empty ledger is better than invented listings.</div> :
-        [...events].reverse().map((event) => <article className="ledger-event" key={event.id}>
+    <div className="ledger-timeline"><div className="ledger-timeline-head"><h3>Evidence timeline</h3><span>{visibleEvents.length} shown / {events.length} total</span></div>
+      <label className="ledger-filter"><span>FILTER CANDIDATE</span><select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)}><option value="all">All candidates</option>{candidates.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
+      {visibleEvents.length === 0 ? <div className="ledger-empty">No candidate evidence recorded yet. Add a note above; an honest empty ledger is better than invented listings.</div> :
+        visibleEvents.map((event) => <article className="ledger-event" key={event.id}>
           <div className="ledger-event-top"><strong>{event.candidate}</strong><span>{new Date(event.createdAt).toLocaleString()}</span></div>
           <p>{event.claim}</p>
           {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>CLAIMED</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}
