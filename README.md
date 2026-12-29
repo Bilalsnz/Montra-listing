@@ -16,7 +16,7 @@ This is an independent community project. It is not an official Montra product, 
 - Read-only Elysium token check at `/api/verify/elysium-token`: verifies RPC chain ID 99901, contract bytecode, and available ERC-20 metadata.
 - Read-only home-chain token check at `/api/verify/home-token`: supports Ethereum, BNB Smart Chain, Arbitrum One, Polygon, and Base through fixed RPC allowlists; verifies expected chain ID, bytecode, and available ERC-20 metadata.
 - Bounded Uniswap v4 Elysium event check integrated into the local candidate ledger and shareable profiles as a historical market observation. It records searched block range, PoolManager, pool IDs, paired assets, fee, hooks, liquidity-event deltas and latest swap observations; it does not calculate TVL or certify usable depth.
-- Candidate watchlist recheck action re-runs previously recorded contract targets and reports successful/failed checks.
+- Candidate watchlist rechecks saved contract and v4 targets when the workspace is opened or returns to the foreground; successful observations append new block-pinned records and failed checks remain Unknown.\n- Lifecycle derivation requires a verified Elysium contract, a detected v4 pool, current active liquidity from StateView, and a complete seven-day timestamped swap window before Open can be shown.
 - Typed listing-candidate, sourced-field, evidence, confidence, and verification-check domain models.
 - Local candidate evidence ledger at the bottom of `/dossier`, with append-style evidence notes, readiness-area tags, dispute/supersede events, candidate filtering, JSON export/import, and browser-local storage. The timeline derives each evidence item's current disposition from its latest review event.
 - Individual shareable candidate profiles at `/candidate/[slug]`, generated from a selected candidate in the ledger. Each URL contains a read-only snapshot of that candidate's evidence and local review history, grouped into readiness areas with an explicit evidence inventory and no automatic readiness score.
@@ -78,7 +78,7 @@ Montra's public Listings documentation describes possible bridge routes and repr
 
 ## Uniswap v4 deployment reference
 
-Uniswap's official deployment documentation lists Elysium (chain ID 99901) PoolManager `0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1`, PositionManager `0x1d1C51b9d07fD27d36412A2b66CC23D19Eb3E518`, and StateView `0x27eD73aE0652fdCf71d6793412A7525f32bE9dfE`. These are reference addresses only; this repository does not yet monitor v4 pool initialization, liquidity changes, or swaps. A pool's existence would not prove token identity, active liquidity, or usable market depth. Source: https://developers.uniswap.org/docs/protocols/v4/deployments
+Uniswap's official deployment documentation lists Elysium (chain ID 99901) PoolManager `0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1`, PositionManager `0x1d1C51b9d07fD27d36412A2b66CC23D19Eb3E518`, and StateView `0x27eD73aE0652fdCf71d6793412A7525f32bE9dfE`. These are reference addresses only. The bounded verifier reads pool initialization, liquidity-change and swap logs, then queries StateView for current active liquidity and block timestamps. Raw liquidity is not TVL or token-denominated depth. A pool's existence would not prove token identity, active liquidity, or usable market depth. Source: https://developers.uniswap.org/docs/protocols/v4/deployments
 
 ## Pre-deployment checklist
 
@@ -95,3 +95,4 @@ Uniswap's official deployment documentation lists Elysium (chain ID 99901) PoolM
 ## Stack
 
 Next.js 15, React 19, TypeScript, custom CSS.
+\n## Tests and release gates\n\n`npm test` runs deterministic evidence-comparison, v4 response-validation and lifecycle-gate tests. CI runs tests before the production build. Real-device mobile tap-through and live RPC integration checks remain required release gates; responsive CSS and unit tests do not substitute for visual device testing.\n

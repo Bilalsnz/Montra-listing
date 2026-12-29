@@ -28,3 +28,11 @@ Research snapshot: 28 December 2026. Re-check these sources before implementing 
 4. Treat the canonical Elysium bridge for HYPE as distinct from arbitrary token bridge routes. Each candidate token needs its own route and contract mapping.
 5. A Uniswap v4 pool or liquidity event is not proof of Montra Listings membership, market readiness, or adequate depth.
 6. Keep "not detected" distinct from "does not exist"; indexer coverage and RPC history may be incomplete.
+
+## Bridge mapping outcome (29 December 2026)
+
+The official Listings page describes a partner-mediated one-for-one bridge route from supported home chains to Elysium, followed by a Uniswap v4 market. It does not publish per-token origin/destination contract pairs, route-specific bridge contract addresses, event schemas, reserve/escrow addresses, or candidate-level backing attestations. No candidate mapping can therefore be independently established from this source alone. Required evidence: official route/partner documentation naming both contracts and chain IDs; verified token contracts on both chains; route-specific lock/mint or burn/mint events; independently reconcilable amounts and supply/reserve records. Until then display **Not independently established**. Matching metadata is not proof. Source: https://montralaunch.com/docs/listings
+
+## Current liquidity and lifecycle source
+
+Uniswap documents StateView as the off-chain interface for current pool state and `getLiquidity(bytes32)` as current active pool liquidity. The Elysium StateView address is listed in the official deployment table. The app records the raw liquidity integer and block timestamp; it does not convert it to TVL or token-denominated depth. Sources: https://developers.uniswap.org/docs/protocols/v4/guides/state-view and https://developers.uniswap.org/docs/protocols/v4/deployments

@@ -111,3 +111,20 @@
 .profile-conclusion .fine-print{margin:22px 0}
 .ledger-filter{flex-wrap:wrap}
 @media(max-width:650px){.profile-intro h1{font-size:52px;letter-spacing:-2.5px}.profile-area-head{display:block}.profile-area-head>b{display:block;text-align:left;margin-top:10px}.profile-evidence-top time{margin-left:0}.profile-meta{display:grid;gap:9px}}
+
+/* Mobile pre-deployment hardening */
+@media (max-width:720px){
+ html,body{max-width:100%;overflow-x:hidden}
+ .site-shell{width:min(100% - 28px,100%);padding-left:0;padding-right:0}
+ .site-nav{min-height:56px;gap:12px;flex-wrap:wrap}
+ .site-nav>*{min-height:44px;display:inline-flex;align-items:center}
+ .ledger-form,.dossier-layout,.method-grid,.candidate-grid{grid-template-columns:minmax(0,1fr)!important}
+ .field,.field-wide,.ledger-form-intro{grid-column:1/-1;min-width:0}
+ input,select,textarea,button,.button,.import-button{max-width:100%;min-height:44px}
+ textarea{min-height:96px}
+ .ledger-actions,.form-actions,.ledger-filter,.ledger-review-actions{display:flex;flex-wrap:wrap;gap:10px}
+ .ledger-actions>*,.form-actions>*,.ledger-filter>*,.ledger-review-actions>*{flex:1 1 160px}
+ .ledger-event,.result-box,.verification-card{min-width:0;overflow-wrap:anywhere}
+ .ledger-event small,.ledger-event a{overflow-wrap:anywhere;word-break:break-word}
+ .page-intro h1{font-size:clamp(2.6rem,12vw,4.5rem)}
+}
