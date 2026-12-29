@@ -1,4 +1,5 @@
 import Link from "next/link";
+import MontraMarketFeed from "./montra-market-feed";
 
 const stages = [
   { n: "01", name: "Arriving", color: "blue", desc: "Identify the home-chain asset and independently establish its Elysium representation." },
@@ -46,6 +47,8 @@ export default function Home() {
           <div className="hero-aside-bottom"><span>CHAIN ID <b>99901</b></span><span>MODE <b>READ-ONLY</b></span></div>
         </aside>
       </section>
+
+      <MontraMarketFeed />
 
       <section className="radar-stats" aria-label="Current coverage">
         <article><span>LISTINGS INDEXED</span><strong>—</strong><small>Feed not connected</small></article>
