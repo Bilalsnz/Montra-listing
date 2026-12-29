@@ -172,13 +172,15 @@ export default function CandidateLedger() {
     [events, selectedCandidate],
   );
 
-  function append(event: Omit<EvidenceEvent, "id" | "createdAt" | "confidence">) {
-    setEvents((current) => [...current, {
+  function append(event: Omit<EvidenceEvent, "id" | "createdAt" | "confidence">): EvidenceEvent {
+    const entry: EvidenceEvent = {
       ...event,
       id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `ev-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       createdAt: new Date().toISOString(),
       confidence: "claimed",
-    }]);
+    };
+    setEvents((current) => [...current, entry]);
+    return entry;
   }
 
   function addEvidence(event: React.FormEvent) {
@@ -187,13 +189,18 @@ export default function CandidateLedger() {
     const text = claim.trim();
     if (!name || !text) { setMessage("Add a candidate name and a claim first."); return; }
     if (sourceUrl && !/^https:\/\//i.test(sourceUrl.trim())) { setMessage("Source links must use https://."); return; }
-    append({
-      candidate: name, action: "evidence_added", claim: text,
-      sourceUrl: sourceUrl.trim(), sourceType, proves: proves.trim(),
-      disposition: "active", area,
-    });
+    const entry = append({ candidate: name, action: "evidence_added", claim: text, sourceUrl: sourceUrl.trim(), sourceType, proves: proves.trim(), disposition: "active", area });
     setClaim(""); setSourceUrl(""); setProves("");
-    setMessage("Evidence note added to this browser's local ledger. It remains a claim until independently checked.");
+    setMessage("Saving evidence note to the shared ledger…");
+    fetch("/api/ledger", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ event: entry }) })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Shared save failed.");
+        if (typeof data.revision === "string") setSharedRevision(data.revision);
+        setSharedStatus("Shared ledger saved · " + data.count + " server records");
+        setMessage("Evidence note saved to the shared ledger. It remains Claimed until independently checked.");
+      })
+      .catch((error) => setMessage((error instanceof Error ? error.message : "Shared save failed.") + " Your browser backup is retained."));
   }
 
   function changeStatus(event: EvidenceEvent, disposition: EvidenceEvent["disposition"]) {
@@ -359,9 +366,9 @@ export default function CandidateLedger() {
 
   useEffect(()=>{if(!ready)return;const run=()=>{if(document.visibilityState!=="visible")return;const key="montra-listings:last-watchlist-recheck";const last=Number(localStorage.getItem(key)||"0");if(Date.now()-last<15*60*1000)return;localStorage.setItem(key,String(Date.now()));const names=[...new Set(eventsRef.current.filter(e=>e.action==="evidence_added"&&(e.verification||e.v4)).map(e=>e.candidate))];names.forEach(name=>{void recheckWatchlist(name);});};document.addEventListener("visibilitychange",run);const timer=window.setTimeout(run,1200);return()=>{document.removeEventListener("visibilitychange",run);window.clearTimeout(timer);};},[ready]);
   return <section className="ledger-section">
-    <div className="ledger-heading"><div><p className="eyebrow">CANDIDATE RECORD / LOCAL EVIDENCE HISTORY</p><h2>Keep a record<br/><em>of every claim.</em></h2><p className="muted">Create a local candidate timeline. New notes and review decisions are appended; previous entries are retained in the exported history.</p></div><div className="ledger-count"><strong>{events.length}</strong><span>EVENTS IN THIS BROWSER</span></div></div>
-    <div className="ledger-warning">LOCAL-ONLY PROTOTYPE · This ledger is stored in this browser, not on a server. It is not tamper-proof, is not shared with Montra, and is not an official listing record. Manually entered notes remain <b>Claimed</b>. Automated checks can verify only the narrow RPC observation they actually performed.</div>
-    <div className="ledger-warning"><b>SHARED EVIDENCE STORAGE</b><br/>{sharedStatus}<br/>Read access is public. To add or update shared records, enter the private write key configured by the project owner. Your browser backup remains available when shared storage is offline.<div className="ledger-actions"><input aria-label="Shared ledger write key" type="password" autoComplete="off" placeholder="Owner write key" value={writeKey} onChange={(e) => { setWriteKey(e.target.value); sessionStorage.setItem("montra-listings:ledger-write-key", e.target.value); }} /><button className="button button-quiet" type="button" onClick={() => { sessionStorage.removeItem("montra-listings:ledger-write-key"); setWriteKey(""); setSharedStatus("Write key cleared from this session."); }}>Clear key</button></div></div>
+    <div className="ledger-heading"><div><p className="eyebrow">CANDIDATE RECORD / LOCAL EVIDENCE HISTORY</p><h2>Keep a record<br/><em>of every claim.</em></h2><p className="muted">Append evidence notes to the shared public record. New notes and review decisions are retained; browser backup remains available if shared storage is offline.</p></div><div className="ledger-count"><strong>{events.length}</strong><span>EVENTS LOADED</span></div></div>
+    <div className="ledger-warning">PUBLIC EVIDENCE RECORD · Evidence notes are appended to shared project storage and remain <b>Claimed</b> until independently checked. This is not an official Montra listing record. Automated checks can verify only the narrow RPC observation they actually performed.</div>
+    <div className="ledger-warning"><b>SHARED EVIDENCE STORAGE</b><br/>{sharedStatus}<br/>Public evidence notes are append-only. The owner key is only needed to sync verified observations or perform bulk ledger updates. Your browser backup remains available when shared storage is offline.<div className="ledger-actions"><input aria-label="Shared ledger write key" type="password" autoComplete="off" placeholder="Owner write key" value={writeKey} onChange={(e) => { setWriteKey(e.target.value); sessionStorage.setItem("montra-listings:ledger-write-key", e.target.value); }} /><button className="button button-quiet" type="button" onClick={() => { sessionStorage.removeItem("montra-listings:ledger-write-key"); setWriteKey(""); setSharedStatus("Write key cleared from this session."); }}>Clear key</button></div></div>
 
     <form className="ledger-form" onSubmit={runContractCheck}>
       <div className="ledger-form-intro"><p className="eyebrow">REPRODUCIBLE CHECK / PUBLIC EVM RPC</p><h3>Record a contract observation.</h3><p className="muted">Run the existing read-only verifier and append its timestamped result to a candidate profile. A Verified label applies only to the exact chain/address observation below.</p></div>
