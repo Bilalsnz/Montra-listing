@@ -5,7 +5,7 @@ import { validateV4Observation, compareObservations } from "../../lib/evidence-e
 import { encodeBase64Json } from "../../lib/share-codec.mjs";
 
 type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; currentLiquidityRaw: string | null; liquidityCheckStatus: "complete" | "failed"; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number; timestamp: number | null } };
-type V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; windowComplete: boolean; fromBlockTimestamp: number | null; latestBlockTimestamp: number | null; stateView: string; limitations: string[] };
+type V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; windowComplete: boolean; fromBlockTimestamp: number | null; latestBlockTimestamp: number | null; coverage?: { blocksScanned: number; fromIso: string | null; toIso: string | null; durationSeconds: number | null; durationHours: number | null; sevenDayCoverageComplete: boolean }; stateView: string; limitations: string[] };
 type EvidenceEvent = {
   id: string;
   candidate: string;
@@ -247,7 +247,7 @@ export default function CandidateLedger() {
       if (!validateV4Observation(result)) throw new Error("The v4 response contained an invalid or forged pool observation.");
       const record: EvidenceEvent = { id: crypto.randomUUID(), candidate: name, action: "evidence_added", claim: `Uniswap v4 PoolManager event scan observed ${observation.poolCountDetected} pool(s) containing ${address} across blocks ${observation.searchedFromBlock}–${observation.searchedToBlock}.`, sourceUrl: "", sourceType: "onchain", proves: observation.limitations.join(" "), disposition: "active", confidence: "verified", area: "liquidity", createdAt: new Date().toISOString(), v4: observation };
       setEvents((current) => [...current, record]);
-      setMessage(`Appended v4 observation: ${observation.poolCountDetected} pool(s); current active liquidity checked; seven-day coverage ${observation.windowComplete ? "complete" : "unknown"}. Not TVL or usable depth.`);
+      setMessage(`Appended v4 observation: ${observation.poolCountDetected} pool(s); scanned ${observation.coverage?.blocksScanned ?? "an unreported number of"} blocks from ${observation.coverage?.fromIso ?? "unknown time"} to ${observation.coverage?.toIso ?? "unknown time"} (${observation.coverage?.durationHours ?? "unknown"} hours). Seven-day coverage ${observation.windowComplete ? "complete" : "NOT complete"}; no seven-day absence inference. Not TVL or usable depth.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Uniswap v4 check failed."); }
     finally { setV4Busy(false); }
   }
