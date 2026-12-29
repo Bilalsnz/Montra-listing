@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { validateV4Observation, compareObservations } from "../../lib/evidence-engine.mjs";
 
 type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; currentLiquidityRaw: string | null; liquidityCheckStatus: "complete" | "failed"; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number; timestamp: number | null } };
@@ -75,6 +75,7 @@ function isEvent(value: unknown): value is EvidenceEvent {
 
 export default function CandidateLedger() {
   const [events, setEvents] = useState<EvidenceEvent[]>([]);
+  const eventsRef = useRef<EvidenceEvent[]>([]);
   const [ready, setReady] = useState(false);
   const [candidate, setCandidate] = useState("");
   const [claim, setClaim] = useState("");
@@ -89,6 +90,8 @@ export default function CandidateLedger() {
   const [checkAddress, setCheckAddress] = useState("");
   const [checkBusy, setCheckBusy] = useState(false);
   const [v4Busy, setV4Busy] = useState(false);
+
+  useEffect(() => { eventsRef.current = events; }, [events]);
 
   useEffect(() => {
     try {
@@ -249,8 +252,9 @@ export default function CandidateLedger() {
   }
 
   async function recheckWatchlist(name: string) {
-    const targets = [...new Map(events.filter(e=>e.candidate===name&&e.action==="evidence_added"&&e.verification).map(e=>[`${e.verification!.chainId}:${e.verification!.address.toLowerCase()}`,e])).values()];
-    const v4Targets = [...new Map(events.filter(e=>e.candidate===name&&e.action==="evidence_added"&&e.v4).map(e=>[e.v4!.address.toLowerCase(),e])).values()];
+    const currentEvents = eventsRef.current;
+    const targets = [...new Map(currentEvents.filter(e=>e.candidate===name&&e.action==="evidence_added"&&e.verification).map(e=>[`${e.verification!.chainId}:${e.verification!.address.toLowerCase()}`,e])).values()];
+    const v4Targets = [...new Map(currentEvents.filter(e=>e.candidate===name&&e.action==="evidence_added"&&e.v4).map(e=>[e.v4!.address.toLowerCase(),e])).values()];
     if(!targets.length&&!v4Targets.length){setMessage("No prior automated checks are available for this candidate.");return;}
     setCheckBusy(true);let passed=0,failed=0,changed=0;
     for(const item of targets){const v=item.verification!;const network=({1:"ethereum",56:"bsc",42161:"arbitrum",137:"polygon",8453:"base"} as Record<number,string>)[v.chainId];try{
@@ -307,7 +311,7 @@ export default function CandidateLedger() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not import this ledger."); }
   }
 
-  useEffect(()=>{if(!ready)return;const run=()=>{if(document.visibilityState!=="visible")return;const key="montra-listings:last-watchlist-recheck";const last=Number(localStorage.getItem(key)||"0");if(Date.now()-last<15*60*1000)return;localStorage.setItem(key,String(Date.now()));const names=[...new Set(events.filter(e=>e.action==="evidence_added"&&(e.verification||e.v4)).map(e=>e.candidate))];names.forEach(name=>{void recheckWatchlist(name);});};document.addEventListener("visibilitychange",run);const timer=window.setTimeout(run,1200);return()=>{document.removeEventListener("visibilitychange",run);window.clearTimeout(timer);};},[ready]);
+  useEffect(()=>{if(!ready)return;const run=()=>{if(document.visibilityState!=="visible")return;const key="montra-listings:last-watchlist-recheck";const last=Number(localStorage.getItem(key)||"0");if(Date.now()-last<15*60*1000)return;localStorage.setItem(key,String(Date.now()));const names=[...new Set(eventsRef.current.filter(e=>e.action==="evidence_added"&&(e.verification||e.v4)).map(e=>e.candidate))];names.forEach(name=>{void recheckWatchlist(name);});};document.addEventListener("visibilitychange",run);const timer=window.setTimeout(run,1200);return()=>{document.removeEventListener("visibilitychange",run);window.clearTimeout(timer);};},[ready]);
   return <section className="ledger-section">
     <div className="ledger-heading"><div><p className="eyebrow">CANDIDATE RECORD / LOCAL EVIDENCE HISTORY</p><h2>Keep a record<br/><em>of every claim.</em></h2><p className="muted">Create a local candidate timeline. New notes and review decisions are appended; previous entries are retained in the exported history.</p></div><div className="ledger-count"><strong>{events.length}</strong><span>EVENTS IN THIS BROWSER</span></div></div>
     <div className="ledger-warning">LOCAL-ONLY PROTOTYPE · This ledger is stored in this browser, not on a server. It is not tamper-proof, is not shared with Montra, and is not an official listing record. Manually entered notes remain <b>Claimed</b>. Automated checks can verify only the narrow RPC observation they actually performed.</div>
