@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { deriveLifecycle } from "../../../lib/evidence-engine.mjs";
+import { decodeBase64Json } from "../../../lib/share-codec.mjs";
 import { useEffect, useMemo, useState } from "react";
 
 type Area = "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
@@ -31,9 +32,8 @@ const areas: { id: Area; label: string; guidance: string }[] = [
 function decode(value: string): Snapshot | null {
   if (value.length > 2800000) return null;
   try {
-    const binary = atob(value);
-    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    const parsed = decodeBase64Json(value, "standard", 2800000);
+    if (!parsed) return null;
     if (parsed?.format !== "montra-listings-candidate-profile" || parsed?.version !== 1 ||
       typeof parsed.candidate !== "string" || parsed.candidate.length === 0 || parsed.candidate.length > 120 ||
       typeof parsed.createdAt !== "string" || Number.isNaN(Date.parse(parsed.createdAt)) ||
