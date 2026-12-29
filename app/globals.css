@@ -80,3 +80,34 @@
 .ledger-filter{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
 .ledger-filter span{font:9px var(--mono);letter-spacing:.7px;color:#829084}
 .ledger-filter select{max-width:260px;border:1px solid #354036;background:#101511;color:var(--text);padding:9px 12px;font:11px var(--sans);border-radius:0}
+
+
+/* Shareable candidate readiness profiles */
+.profile-intro h1{font-size:clamp(48px,7vw,88px);letter-spacing:-4px;overflow-wrap:anywhere}
+.profile-meta{display:flex;gap:12px 24px;flex-wrap:wrap;margin-top:30px;font:9px var(--mono);letter-spacing:.5px;color:#8f9b90}
+.profile-trust-banner{margin:35px 0 0;border:1px solid #51452b;background:#17150f;padding:20px 22px}
+.profile-trust-banner strong{font:10px var(--mono);letter-spacing:1px;color:#f0d58b}
+.profile-trust-banner p{font-size:12px;line-height:1.9;color:#c5b88e;margin:10px 0 0;max-width:900px}
+.profile-report{padding:75px 0 85px;border-bottom:1px solid var(--line)}
+.profile-area-list{border-top:1px solid var(--line)}
+.profile-area{padding:23px 0;border-bottom:1px solid var(--line)}
+.profile-area-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
+.profile-area-head>div>span{display:block;font:500 17px var(--display)}
+.profile-area-head small{display:block;color:#829084;font-size:10px;line-height:1.7;margin-top:6px;max-width:650px}
+.profile-area-head>b{font:9px var(--mono);color:#e8c77a;text-align:right;white-space:nowrap}
+.profile-evidence-list{margin-top:16px;border-left:1px solid #3b473b;padding-left:18px}
+.profile-evidence{padding:13px 0 17px;border-bottom:1px solid #202921}
+.profile-evidence:last-child{border-bottom:0}
+.profile-evidence-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font:9px var(--mono);color:#8e9a8f}
+.profile-evidence-top b{font-weight:500;color:#e8c77a}
+.profile-evidence-top time{margin-left:auto}
+.profile-evidence p{font-size:12px;line-height:1.8;color:#d4ddd4;margin:10px 0}
+.profile-evidence small{display:block;color:#829084;font-size:10px;line-height:1.7}
+.profile-evidence a{display:inline-block;margin-top:10px;font:10px var(--mono);color:var(--green);overflow-wrap:anywhere}
+.profile-conclusion{padding:75px 0 90px;max-width:800px}
+.profile-conclusion h2{font:600 clamp(38px,5vw,58px)/1.02 var(--display);letter-spacing:-2.5px;margin:17px 0}
+.profile-conclusion h2 em{font-style:normal;color:var(--green)}
+.profile-conclusion>p:not(.eyebrow){font-size:12px;line-height:1.9;color:#a0aba1;max-width:760px}
+.profile-conclusion .fine-print{margin:22px 0}
+.ledger-filter{flex-wrap:wrap}
+@media(max-width:650px){.profile-intro h1{font-size:52px;letter-spacing:-2.5px}.profile-area-head{display:block}.profile-area-head>b{display:block;text-align:left;margin-top:10px}.profile-evidence-top time{margin-left:0}.profile-meta{display:grid;gap:9px}}

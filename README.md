@@ -16,7 +16,8 @@ This is an independent community project. It is not an official Montra product, 
 - Read-only Elysium token check at `/api/verify/elysium-token`: verifies RPC chain ID 99901, contract bytecode, and available ERC-20 metadata.
 - Read-only home-chain token check at `/api/verify/home-token`: supports Ethereum, BNB Smart Chain, Arbitrum One, Polygon, and Base through fixed RPC allowlists; verifies expected chain ID, bytecode, and available ERC-20 metadata.
 - Typed listing-candidate, sourced-field, evidence, confidence, and verification-check domain models.
-- Local candidate evidence ledger at the bottom of `/dossier`, with append-style evidence notes, dispute/supersede events, candidate filtering, JSON export/import, and browser-local storage. The timeline derives each evidence item's current disposition from its latest review event.
+- Local candidate evidence ledger at the bottom of `/dossier`, with append-style evidence notes, readiness-area tags, dispute/supersede events, candidate filtering, JSON export/import, and browser-local storage. The timeline derives each evidence item's current disposition from its latest review event.
+- Individual shareable candidate profiles at `/candidate/[slug]`, generated from a selected candidate in the ledger. Each URL contains a read-only snapshot of that candidate's evidence and local review history, grouped into readiness areas with an explicit evidence inventory and no automatic readiness score.
 - Conservative confidence helpers; project-submitted information cannot independently become corroborated or verified.
 
 ## Data integrity model
@@ -40,7 +41,7 @@ Important semantics:
 
 ## Dossier privacy and limitations
 
-The current dossier builder does not persist submissions to a server or send them to Montra. It creates a shareable URL fragment and a downloadable Markdown report. Anyone with the share link can read the encoded information, so users must not include confidential data. The candidate evidence ledger is also local-only: it uses this browser’s local storage and can be exported/imported as JSON. It is not tamper-proof, not a public candidate database, and not an official Montra record. All manually entered ledger items remain claimed; pasted transaction links are not independently verified.
+The current dossier builder does not persist submissions to a server or send them to Montra. It creates a shareable URL fragment and a downloadable Markdown report. Anyone with the share link can read the encoded information, so users must not include confidential data. Candidate profile links are immutable snapshots encoded in the URL fragment; they do not update when the local ledger changes, and anyone with the link can read them. The candidate evidence ledger is also local-only: it uses this browser’s local storage and can be exported/imported as JSON. It is not tamper-proof, not a public candidate database, and not an official Montra record. All manually entered ledger items remain claimed; pasted transaction links are not independently verified.
 
 The Elysium check is a narrow public RPC read. It checks chain ID, bytecode, and optional ERC-20 symbol/decimals/totalSupply calls. It does not prove bridge backing, token ownership, official Montra registry membership, approval, liquidity, or market opening. The RPC URL can be overridden with `ELYSIUM_RPC_URL`; the endpoint verifies chain ID 99901 before returning a result.
 
@@ -61,7 +62,9 @@ npm run dev
 6. [ ] Confirm authoritative public Listings registry and contract addresses before adding automatic membership/stage detection.
 7. [ ] Add bridge-specific representation checks and Uniswap v4 verification only after identifying authoritative contracts/events.
 8. [x] Add a local append-style evidence timeline with JSON backup/restore.
-9. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
+9. [x] Add categorized evidence and individual shareable candidate readiness snapshots.
+10. [ ] Add independent source adapters and claim-specific reproducible checks before any evidence can be elevated beyond claimed.
+11. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
 
 ## Stack
 

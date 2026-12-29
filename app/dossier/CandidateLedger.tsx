@@ -14,6 +14,7 @@ type EvidenceEvent = {
   confidence: "claimed";
   createdAt: string;
   relatedEventId?: string;
+  area?: "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
 };
 
 const STORAGE_KEY = "montra-listings:evidence-ledger:v1";
@@ -33,7 +34,7 @@ function isEvent(value: unknown): value is EvidenceEvent {
     typeof item.claim === "string" && typeof item.createdAt === "string" &&
     ["active", "disputed", "superseded"].includes(String(item.disposition)) &&
     ["project_submission", "official_announcement", "public_api", "onchain", "manual_review"].includes(String(item.sourceType)) &&
-    typeof item.sourceUrl === "string" && typeof item.proves === "string" &&
+    typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) && typeof item.proves === "string" &&
     (item.relatedEventId === undefined || typeof item.relatedEventId === "string") &&
     item.confidence === "claimed";
 }
@@ -48,6 +49,7 @@ export default function CandidateLedger() {
   const [proves, setProves] = useState("");
   const [message, setMessage] = useState("");
   const [selectedCandidate, setSelectedCandidate] = useState("all");
+  const [area, setArea] = useState<NonNullable<EvidenceEvent["area"]>>("general");
 
   useEffect(() => {
     try {
@@ -98,7 +100,7 @@ export default function CandidateLedger() {
     append({
       candidate: name, action: "evidence_added", claim: text,
       sourceUrl: sourceUrl.trim(), sourceType, proves: proves.trim(),
-      disposition: "active",
+      disposition: "active", area,
     });
     setClaim(""); setSourceUrl(""); setProves("");
     setMessage("Evidence note added to this browser's local ledger. It remains a claim until independently checked.");
@@ -110,9 +112,27 @@ export default function CandidateLedger() {
       candidate: event.candidate, action: "status_changed",
       claim: `Disposition changed to ${disposition} for evidence ${event.id}`,
       sourceUrl: "", sourceType: "manual_review", proves: "Records a local review decision; it does not independently establish or refute the underlying claim.",
-      disposition, relatedEventId: event.id,
+      disposition, relatedEventId: event.id, area: event.area ?? "general",
     });
     setMessage("A new status event was appended. Earlier entries remain in the timeline.");
+  }
+
+  function shareCandidate(name: string) {
+    const candidateEvents = events.filter((event) => event.candidate === name);
+    const snapshot = {
+      format: "montra-listings-candidate-profile", version: 1,
+      candidate: name, createdAt: new Date().toISOString(), events: candidateEvents,
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(snapshot));
+    let binary = "";
+    bytes.forEach((byte) => binary += String.fromCharCode(byte));
+    const encoded = btoa(binary);
+    const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "candidate";
+    const url = `${window.location.origin}/candidate/${encodeURIComponent(slug)}#profile=${encoded}`;
+    navigator.clipboard.writeText(url).then(
+      () => setMessage("Shareable candidate profile link copied. It contains a snapshot of this candidate's evidence and review history."),
+      () => setMessage(`Copy this candidate profile link: ${url}`),
+    );
   }
 
   function exportLedger() {
@@ -143,6 +163,7 @@ export default function CandidateLedger() {
     <form className="ledger-form" onSubmit={addEvidence}>
       <label className="field"><span>Candidate / project name *</span><input value={candidate} onChange={(e) => setCandidate(e.target.value)} list="ledger-candidates" placeholder="Project name" required/><datalist id="ledger-candidates">{candidates.map((name) => <option key={name} value={name}/>)}</datalist></label>
       <label className="field"><span>Evidence source type</span><select value={sourceType} onChange={(e) => setSourceType(e.target.value as EvidenceEvent["sourceType"])}><option value="project_submission">Project submission</option><option value="official_announcement">Official public announcement</option><option value="public_api">Public API</option><option value="onchain">On-chain reference supplied</option><option value="manual_review">Manual review note</option></select></label>
+      <label className="field"><span>Readiness area</span><select value={area} onChange={(e) => setArea(e.target.value as NonNullable<EvidenceEvent["area"]>)}><option value="project_identity">Project identity</option><option value="home_token">Home-chain token</option><option value="elysium_representation">Elysium representation</option><option value="bridge_route">Bridge / representation route</option><option value="inventory">Inventory preparation</option><option value="market_maker">Market-maker arrangement</option><option value="liquidity">Market liquidity</option><option value="trading_status">Trading status</option><option value="general">General / uncategorized</option></select></label>
       <label className="field field-wide"><span>Claim / observation *</span><textarea value={claim} onChange={(e) => setClaim(e.target.value)} placeholder="Describe exactly what is being claimed or observed…" required rows={3}/></label>
       <label className="field field-wide"><span>Public source URL</span><input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://…"/></label>
       <label className="field field-wide"><span>What does this source actually prove?</span><textarea value={proves} onChange={(e) => setProves(e.target.value)} placeholder="Be precise. For example: confirms a contract exists, not that supply is backed." rows={2}/></label>
@@ -150,7 +171,7 @@ export default function CandidateLedger() {
     </form>
     {message && <p className="form-feedback" role="status">{message}</p>}
     <div className="ledger-timeline"><div className="ledger-timeline-head"><h3>Evidence timeline</h3><span>{visibleEvents.length} shown / {events.length} total</span></div>
-      <label className="ledger-filter"><span>FILTER CANDIDATE</span><select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)}><option value="all">All candidates</option>{candidates.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
+      <label className="ledger-filter"><span>FILTER CANDIDATE</span><select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)}><option value="all">All candidates</option>{candidates.map((name) => <option key={name} value={name}>{name}</option>)}</select>{selectedCandidate !== "all" && <button className="button button-quiet" type="button" onClick={() => shareCandidate(selectedCandidate)}>Share candidate profile ↗</button>}</label>
       {visibleEvents.length === 0 ? <div className="ledger-empty">No candidate evidence recorded yet. Add a note above; an honest empty ledger is better than invented listings.</div> :
         visibleEvents.map((event) => <article className="ledger-event" key={event.id}>
           <div className="ledger-event-top"><strong>{event.candidate}</strong><span>{new Date(event.createdAt).toLocaleString()}</span></div>

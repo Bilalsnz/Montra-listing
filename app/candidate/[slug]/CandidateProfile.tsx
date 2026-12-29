@@ -1,0 +1,96 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+
+type Area = "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
+type EvidenceEvent = {
+  id: string; candidate: string; action: "evidence_added" | "status_changed"; claim: string;
+  sourceUrl: string; sourceType: "project_submission" | "official_announcement" | "public_api" | "onchain" | "manual_review";
+  proves: string; disposition: "active" | "disputed" | "superseded"; confidence: "claimed";
+  createdAt: string; relatedEventId?: string; area?: Area;
+};
+type Snapshot = { format: "montra-listings-candidate-profile"; version: 1; candidate: string; createdAt: string; events: EvidenceEvent[] };
+
+const areas: { id: Area; label: string; guidance: string }[] = [
+  { id: "project_identity", label: "Project identity", guidance: "Project identity and official public channels." },
+  { id: "home_token", label: "Home-chain token", guidance: "Original token contract and its public metadata." },
+  { id: "elysium_representation", label: "Elysium representation", guidance: "The Elysium-side token contract and its relationship to the original asset." },
+  { id: "bridge_route", label: "Bridge / representation route", guidance: "Route documentation and independently reconcilable transfer or backing records." },
+  { id: "inventory", label: "Inventory preparation", guidance: "Publicly supportable information about inventory preparation; no private keys or confidential balances." },
+  { id: "market_maker", label: "Market-maker arrangement", guidance: "Public confirmation of any market-maker arrangement. A claim alone is not confirmation." },
+  { id: "liquidity", label: "Market liquidity", guidance: "Pool existence, liquidity events, depth, and their timestamps." },
+  { id: "trading_status", label: "Trading status", guidance: "Authoritative market state or reproducible successful trading activity." },
+  { id: "general", label: "General / uncategorized", guidance: "Evidence that does not fit another readiness area." },
+];
+
+function decode(value: string): Snapshot | null {
+  try {
+    const binary = atob(value);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    if (parsed?.format !== "montra-listings-candidate-profile" || parsed?.version !== 1 ||
+      typeof parsed.candidate !== "string" || !Array.isArray(parsed.events)) return null;
+    const events = parsed.events.filter((e: unknown) => {
+      if (!e || typeof e !== "object") return false;
+      const item = e as Partial<EvidenceEvent>;
+      return item.candidate === parsed.candidate && typeof item.id === "string" &&
+        (item.action === "evidence_added" || item.action === "status_changed") && typeof item.claim === "string" &&
+        typeof item.createdAt === "string" && typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) &&
+        typeof item.proves === "string" && item.confidence === "claimed";
+    });
+    return { format: parsed.format, version: 1, candidate: parsed.candidate, createdAt: parsed.createdAt, events };
+  } catch { return null; }
+}
+
+function currentDisposition(event: EvidenceEvent, all: EvidenceEvent[]) {
+  return all.filter((item) => item.action === "status_changed" && item.relatedEventId === event.id).at(-1)?.disposition ?? event.disposition;
+}
+
+export default function CandidateProfile({ slug }: { slug: string }) {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash.startsWith("#profile=")) setSnapshot(decode(hash.slice(9)));
+    setLoaded(true);
+  }, []);
+
+  const report = useMemo(() => areas.map((area) => {
+    const entries = (snapshot?.events ?? []).filter((event) => event.action === "evidence_added" && (event.area ?? "general") === area.id);
+    const dispositions = entries.map((event) => currentDisposition(event, snapshot?.events ?? []));
+    const active = dispositions.filter((value) => value === "active").length;
+    const disputed = dispositions.filter((value) => value === "disputed").length;
+    const superseded = dispositions.filter((value) => value === "superseded").length;
+    return { ...area, entries, active, disputed, superseded };
+  }), [snapshot]);
+
+  if (!loaded) return <main className="site-shell candidate-profile"><p className="eyebrow">LOADING SHARED RECORD</p></main>;
+  if (!snapshot) return <main className="site-shell candidate-profile">
+    <header className="site-nav"><Link className="wordmark" href="/">M✳ MONTRA LISTINGS</Link><span>SHARED CANDIDATE PROFILE</span><Link href="/dossier">Project workspace ↗</Link></header>
+    <section className="page-intro"><p className="eyebrow">PROFILE NOT AVAILABLE</p><h1>Link data<br/><em>not found.</em></h1><p>This share link does not contain a readable candidate snapshot. Ask the sender to generate a fresh profile link from their candidate evidence ledger.</p><Link className="button button-primary" href="/dossier">Open project workspace ↗</Link></section>
+  </main>;
+
+  const evidenceCount = snapshot.events.filter((event) => event.action === "evidence_added").length;
+  const totalActive = report.reduce((sum, item) => sum + item.active, 0);
+  const totalDisputed = report.reduce((sum, item) => sum + item.disputed, 0);
+  const totalSuperseded = report.reduce((sum, item) => sum + item.superseded, 0);
+  return <main className="site-shell candidate-profile">
+    <header className="site-nav"><Link className="wordmark" href="/">M✳ MONTRA LISTINGS</Link><span>INDEPENDENT CANDIDATE RECORD</span><Link href="/methodology">Methodology ↗</Link></header>
+    <section className="page-intro profile-intro"><p className="eyebrow">SHAREABLE CANDIDATE PROFILE / EVIDENCE SNAPSHOT</p><h1>{snapshot.candidate}<br/><em>readiness report.</em></h1><p>A public snapshot of the evidence submitted for this candidate. This is an evidence inventory, not a Montra application, approval, listing confirmation, or readiness certification.</p><div className="profile-meta"><span>SNAPSHOT CREATED {new Date(snapshot.createdAt).toLocaleString()}</span><span>{evidenceCount} EVIDENCE ITEM(S)</span><span>{totalActive} ACTIVE · {totalDisputed} DISPUTED · {totalSuperseded} SUPERSEDED</span></div></section>
+    <section className="profile-trust-banner"><strong>NO AUTOMATIC READINESS SCORE</strong><p>All evidence in this snapshot was manually entered into a local prototype ledger. A source URL or an “on-chain” source label does not independently verify the underlying claim. Every item remains <b>Claimed</b>.</p></section>
+    <section className="profile-report"><div className="section-heading"><div><p className="eyebrow">READINESS COVERAGE / BY AREA</p><h2>What is on<br/><em>the record.</em></h2></div><p className="muted">Areas without submitted evidence are marked “No evidence supplied”. That is not proof that the underlying work has not happened.</p></div>
+      <div className="profile-area-list">{report.map((area) => <article className="profile-area" key={area.id}>
+        <div className="profile-area-head"><div><span>{area.label}</span><small>{area.guidance}</small></div><b>{area.entries.length ? `${area.entries.length} ITEM(S)` : "NO EVIDENCE SUPPLIED"}</b></div>
+        {area.entries.length > 0 && <div className="profile-evidence-list">{area.entries.map((event) => <div className="profile-evidence" key={event.id}>
+          <div className="profile-evidence-top"><b>CLAIMED</b><span>{event.sourceType.replaceAll("_", " ").toUpperCase()}</span><span>{(currentDisposition(event, snapshot.events) === "active" ? "ACTIVE CLAIM" : currentDisposition(event, snapshot.events).toUpperCase())}</span><time>{new Date(event.createdAt).toLocaleString()}</time></div>
+          <p>{event.claim}</p>
+          {event.proves && <small>Stated scope: {event.proves}</small>}
+          {event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">Open submitted source ↗</a>}
+        </div>)}</div>}
+      </article>)}</div>
+    </section>
+    <section className="profile-conclusion"><p className="eyebrow">REPORT CONCLUSION</p><h2>Readiness is<br/><em>not certified.</em></h2><p>This snapshot records {evidenceCount} submitted evidence item(s): {totalActive} currently active, {totalDisputed} disputed, and {totalSuperseded} superseded by local review events. These local dispositions are not independent findings. No bridge backing, Montra registry membership, Montra approval, market-maker participation, liquidity sufficiency, or trading status is certified by this report.</p><p className="fine-print">SHARE SNAPSHOT · Data is encoded in this URL fragment. Anyone with the link can read it. The snapshot does not update when the sender changes their local ledger; request a new link for updates.</p><Link className="button button-quiet" href="/methodology">Read verification methodology ↗</Link></section>
+    <footer className="site-footer"><span>M✳ MONTRA LISTINGS</span><span>INDEPENDENT · READ-ONLY · EVIDENCE-LED</span><Link href="/dossier">Prepare a candidate ↗</Link></footer>
+  </main>;
+}
