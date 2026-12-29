@@ -70,11 +70,11 @@ function normalizeToken(value: unknown): Token | null {
 
 export async function GET() {
   try {
-    const [configRaw, tokensRaw, statsRaw] = await Promise.all([
+    const [configRaw, tokensRaw] = await Promise.all([
       readJson("/config"),
       readJson("/tokens?sort=new&limit=100"),
-      readJson("/stats"),
     ]);
+    const statsRaw = await readJson("/stats").catch(() => null);
 
     if (!isRecord(configRaw) || Number(configRaw.chainId) !== CHAIN_ID) {
       return NextResponse.json({
