@@ -26,7 +26,7 @@ const areas: { id: Area; label: string; guidance: string }[] = [
 
 function decode(value: string): Snapshot | null {
   try {
-    const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
+    const binary = atob(value);
     const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
     const parsed = JSON.parse(new TextDecoder().decode(bytes));
     if (parsed?.format !== "montra-listings-candidate-profile" || parsed?.version !== 1 ||
