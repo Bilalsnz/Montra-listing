@@ -64,13 +64,13 @@ export async function POST(request: NextRequest) {
     if (typeof latestHex !== "string" || !HEX_RE.test(latestHex)) throw new Error("RPC returned an invalid latest block.");
     const latest = BigInt(latestHex);
     const requested = "fromBlock" in body && typeof body.fromBlock === "string" && HEX_RE.test(body.fromBlock)
-      ? BigInt(body.fromBlock) : (latest > 500BigInt(0) ? latest - 500BigInt(0) : BigInt(0));
-    if (requested > latest || latest - requested > 1000BigInt(0)) {
+      ? BigInt(body.fromBlock) : (latest > BigInt(5000) ? latest - BigInt(5000) : BigInt(0));
+    if (requested > latest || latest - requested > BigInt(10000)) {
       return NextResponse.json({ error: "Choose a fromBlock within the latest 10,000 blocks." }, { status: 400 });
     }
     const addressTopic = "0x" + address.slice(2).toLowerCase().padStart(64, "0");
     const initialized = new Map<string, RpcLog>();
-    for (let from = requested; from <= latest; from += 50BigInt(0)) {
+    for (let from = requested; from <= latest; from += BigInt(500)) {
       const to = from + BigInt(499) < latest ? from + BigInt(499) : latest;
       const [currency0, currency1] = await Promise.all([
         getLogs(from, to, [TOPICS.initialize, null, addressTopic]),
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
     const poolIds = selected.map(([id]) => id);
     let liquidityLogs: RpcLog[] = [], swapLogs: RpcLog[] = [];
     if (poolIds.length) {
-      for (let from = requested; from <= latest; from += 50BigInt(0)) {
+      for (let from = requested; from <= latest; from += BigInt(500)) {
         const to = from + BigInt(499) < latest ? from + BigInt(499) : latest;
         const [liquidity, swaps] = await Promise.all([
           getLogs(from, to, [TOPICS.modifyLiquidity, poolIds]),
