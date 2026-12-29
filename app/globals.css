@@ -76,3 +76,7 @@
 .ledger-review-actions{display:flex;gap:15px;margin-top:14px}
 .ledger-review-actions button{background:none;border:0;padding:0;color:#a6b0a7;font:9px var(--mono);text-decoration:underline;cursor:pointer}
 @media(max-width:650px){.ledger-heading{display:block}.ledger-count{margin-top:22px;width:max-content}.ledger-form{grid-template-columns:1fr;padding:17px}.ledger-form .field-wide,.ledger-actions{grid-column:auto}.ledger-actions{flex-direction:column}.ledger-actions .button{justify-content:center}.ledger-event-top{align-items:flex-start;flex-direction:column}}
+
+.ledger-filter{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.ledger-filter span{font:9px var(--mono);letter-spacing:.7px;color:#829084}
+.ledger-filter select{max-width:260px;border:1px solid #354036;background:#101511;color:var(--text);padding:9px 12px;font:11px var(--sans);border-radius:0}
