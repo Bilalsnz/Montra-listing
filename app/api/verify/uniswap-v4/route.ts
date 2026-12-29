@@ -16,8 +16,8 @@ const word = (data: string, index: number) => data.slice(2 + index * 64, 2 + (in
 const addressFromTopic = (value: string) => "0x" + value.slice(-40);
 const signed = (hex: string, bits: number) => {
   const value = BigInt("0x" + hex);
-  const sign = 1n << BigInt(bits - 1);
-  return (value & sign) !== 0n ? (value - (1n << BigInt(bits))).toString() : value.toString();
+  const sign = BigInt(1) << BigInt(bits - 1);
+  return (value & sign) !== BigInt(0) ? (value - (BigInt(1) << BigInt(bits))).toString() : value.toString();
 };
 async function rpc(method: string, params: unknown[]): Promise<unknown> {
   const response = await fetch(RPC_URL, {
@@ -54,14 +54,14 @@ export async function POST(request: NextRequest) {
     if (typeof latestHex !== "string" || !HEX_RE.test(latestHex)) throw new Error("RPC returned an invalid latest block.");
     const latest = BigInt(latestHex);
     const requested = "fromBlock" in body && typeof body.fromBlock === "string" && HEX_RE.test(body.fromBlock)
-      ? BigInt(body.fromBlock) : (latest > 5000n ? latest - 5000n : 0n);
-    if (requested > latest || latest - requested > 10000n) {
+      ? BigInt(body.fromBlock) : (latest > 500BigInt(0) ? latest - 500BigInt(0) : BigInt(0));
+    if (requested > latest || latest - requested > 1000BigInt(0)) {
       return NextResponse.json({ error: "Choose a fromBlock within the latest 10,000 blocks." }, { status: 400 });
     }
     const addressTopic = "0x" + address.slice(2).toLowerCase().padStart(64, "0");
     const initialized = new Map<string, RpcLog>();
-    for (let from = requested; from <= latest; from += 500n) {
-      const to = from + 499n < latest ? from + 499n : latest;
+    for (let from = requested; from <= latest; from += 50BigInt(0)) {
+      const to = from + BigInt(499) < latest ? from + BigInt(499) : latest;
       const [currency0, currency1] = await Promise.all([
         getLogs(from, to, [TOPICS.initialize, null, addressTopic]),
         getLogs(from, to, [TOPICS.initialize, null, null, addressTopic]),
@@ -76,8 +76,8 @@ export async function POST(request: NextRequest) {
     const poolIds = selected.map(([id]) => id);
     let liquidityLogs: RpcLog[] = [], swapLogs: RpcLog[] = [];
     if (poolIds.length) {
-      for (let from = requested; from <= latest; from += 500n) {
-        const to = from + 499n < latest ? from + 499n : latest;
+      for (let from = requested; from <= latest; from += 50BigInt(0)) {
+        const to = from + BigInt(499) < latest ? from + BigInt(499) : latest;
         const [liquidity, swaps] = await Promise.all([
           getLogs(from, to, [TOPICS.modifyLiquidity, poolIds]),
           getLogs(from, to, [TOPICS.swap, poolIds]),
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
       const swapData = lastSwap?.data || "0x";
       const netLiquidityDelta = poolLiquidity.reduce((sum, log) => {
         try { return sum + BigInt(signed(word(log.data || "0x", 2), 256)); } catch { return sum; }
-      }, 0n);
+      }, BigInt(0));
       return {
         poolId: id,
         currency0: addressFromTopic(init.topics?.[2] || "0x" + "0".repeat(64)),
