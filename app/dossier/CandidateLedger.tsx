@@ -91,26 +91,72 @@ export default function CandidateLedger() {
   const [checkAddress, setCheckAddress] = useState("");
   const [checkBusy, setCheckBusy] = useState(false);
   const [v4Busy, setV4Busy] = useState(false);
+  const [writeKey, setWriteKey] = useState("");
+  const [sharedRevision, setSharedRevision] = useState<string | null>(null);
+  const [sharedLoaded, setSharedLoaded] = useState(false);
+  const [sharedStatus, setSharedStatus] = useState("Connecting to shared ledger…");
 
   useEffect(() => { eventsRef.current = events; }, [events]);
 
   useEffect(() => {
+    let cancelled = false;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
         if (Array.isArray(parsed)) setEvents(parsed.filter(isEvent));
       }
-    } catch { setMessage("The local evidence ledger could not be read."); }
-    setReady(true);
+      setWriteKey(sessionStorage.getItem("montra-listings:ledger-write-key") || "");
+    } catch { setMessage("The local backup could not be read."); }
+    fetch("/api/ledger", { cache: "no-store" }).then(async (response) => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Shared storage is not configured.");
+      if (!Array.isArray(data.events) || typeof data.revision !== "string") throw new Error("Shared ledger returned an invalid response.");
+      if (cancelled) return;
+      const remote = (data.events as unknown[]).filter(isEvent);
+      const localRaw = localStorage.getItem(STORAGE_KEY);
+      const local = localRaw ? (JSON.parse(localRaw) as unknown[]).filter(isEvent) : [];
+      const merged = [...new Map([...remote, ...local].map((event) => [event.id, event])).values()];
+      setEvents(merged);
+      setSharedRevision(data.revision);
+      setSharedStatus("Shared ledger connected · " + remote.length + " server records");
+    }).catch((error) => {
+      if (!cancelled) setSharedStatus(error instanceof Error ? error.message : "Shared ledger unavailable; using local backup.");
+    }).finally(() => { if (!cancelled) { setReady(true); setSharedLoaded(true); } });
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
-    if (ready) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(events)); }
-      catch { setMessage("Browser storage is full or unavailable. Export your ledger before leaving this page."); }
-    }
+    if (!ready) return;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(events)); }
+    catch { setMessage("Browser backup is full or unavailable. Export your ledger."); }
   }, [events, ready]);
+
+  useEffect(() => {
+    if (!ready || !sharedLoaded || !writeKey || !sharedRevision) return;
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/ledger", {
+          method: "PUT",
+          headers: { "content-type": "application/json", "x-ledger-write-key": writeKey },
+          body: JSON.stringify({ events, revision: sharedRevision }),
+        });
+        const data = await response.json();
+        if (response.status === 409 && Array.isArray(data.events)) {
+          setEvents((current) => [...new Map([...(data.events as EvidenceEvent[]), ...current].map((event) => [event.id, event])).values()]);
+          setSharedRevision(typeof data.revision === "string" ? data.revision : null);
+          setSharedStatus("Another device updated the ledger. Changes merged; saving again.");
+          return;
+        }
+        if (!response.ok) throw new Error(data.error || "Shared save failed.");
+        setSharedRevision(data.revision);
+        setSharedStatus("Shared ledger saved · " + data.count + " records");
+      } catch (error) {
+        setSharedStatus(error instanceof Error ? error.message : "Shared save failed.");
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [events, ready, sharedLoaded, writeKey, sharedRevision]);
 
   const candidates = useMemo(() => [...new Set(events.map((event) => event.candidate))].sort(), [events]);
   const latestDisposition = useMemo(() => {
@@ -315,7 +361,8 @@ export default function CandidateLedger() {
   return <section className="ledger-section">
     <div className="ledger-heading"><div><p className="eyebrow">CANDIDATE RECORD / LOCAL EVIDENCE HISTORY</p><h2>Keep a record<br/><em>of every claim.</em></h2><p className="muted">Create a local candidate timeline. New notes and review decisions are appended; previous entries are retained in the exported history.</p></div><div className="ledger-count"><strong>{events.length}</strong><span>EVENTS IN THIS BROWSER</span></div></div>
     <div className="ledger-warning">LOCAL-ONLY PROTOTYPE · This ledger is stored in this browser, not on a server. It is not tamper-proof, is not shared with Montra, and is not an official listing record. Manually entered notes remain <b>Claimed</b>. Automated checks can verify only the narrow RPC observation they actually performed.</div>
-    <form className="ledger-form verification-ledger-form" onSubmit={runContractCheck}>
+    <div className="ledger-warning"><b>SHARED EVIDENCE STORAGE</b><br/>{sharedStatus}<br/>Read access is public. To add or update shared records, enter the private write key configured by the project owner. Your browser backup remains available when shared storage is offline.<div className="ledger-actions"><input aria-label="Shared ledger write key" type="password" autoComplete="off" placeholder="Owner write key" value={writeKey} onChange={(e) => { setWriteKey(e.target.value); sessionStorage.setItem("montra-listings:ledger-write-key", e.target.value); }} /><button className="button button-quiet" type="button" onClick={() => { sessionStorage.removeItem("montra-listings:ledger-write-key"); setWriteKey(""); setSharedStatus("Write key cleared from this session."); }}>Clear key</button></div></div>
+
       <div className="ledger-form-intro"><p className="eyebrow">REPRODUCIBLE CHECK / PUBLIC EVM RPC</p><h3>Record a contract observation.</h3><p className="muted">Run the existing read-only verifier and append its timestamped result to a candidate profile. A Verified label applies only to the exact chain/address observation below.</p></div>
       <label className="field"><span>Candidate / project name *</span><input value={checkCandidate} onChange={(e) => setCheckCandidate(e.target.value)} list="ledger-candidates" placeholder="Project name" required/><datalist id="ledger-candidates">{candidates.map((name) => <option key={name} value={name}/>)}</datalist></label>
       <label className="field"><span>Network</span><select value={checkNetwork} onChange={(e) => setCheckNetwork(e.target.value)}><option value="elysium">Elysium · 99901</option><option value="ethereum">Ethereum · 1</option><option value="bsc">BNB Smart Chain · 56</option><option value="arbitrum">Arbitrum One · 42161</option><option value="polygon">Polygon · 137</option><option value="base">Base · 8453</option></select></label>
