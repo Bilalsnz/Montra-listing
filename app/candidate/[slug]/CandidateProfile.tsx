@@ -71,7 +71,8 @@ export default function CandidateProfile({ slug }: { slug: string }) {
     <section className="page-intro"><p className="eyebrow">PROFILE NOT AVAILABLE</p><h1>Link data<br/><em>not found.</em></h1><p>This share link does not contain a readable candidate snapshot. Ask the sender to generate a fresh profile link from their candidate evidence ledger.</p><Link className="button button-primary" href="/dossier">Open project workspace ↗</Link></section>
   </main>;
 
-  const evidenceCount = snapshot.events.filter((event) => event.action === "evidence_added").length;\n  const totalActive = report.reduce((sum, item) => sum + item.active, 0);
+  const evidenceCount = snapshot.events.filter((event) => event.action === "evidence_added").length;
+  const totalActive = report.reduce((sum, item) => sum + item.active, 0);
   const totalDisputed = report.reduce((sum, item) => sum + item.disputed, 0);
   const totalSuperseded = report.reduce((sum, item) => sum + item.superseded, 0);
   return <main className="site-shell candidate-profile">
