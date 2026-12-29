@@ -63,7 +63,7 @@ async function getLogs(from: bigint, to: bigint, topics: (string | null | string
     return result as RpcLog[];
   } catch (error) {
     // A rate limit is not a range-limit signal: do not amplify it by splitting.
-    if (error instanceof Error && /rate limit|temporarily unavailable/i.test(error.message)) throw error;
+    if (error instanceof Error && /rate limit|too many requests|temporarily unavailable|\b429\b/i.test(error.message)) throw error;
     // Providers impose different eth_getLogs range/result limits. Narrow the
     // requested range and retry rather than treating a wide-range rejection as no pools.
     if (from >= to) throw error;
