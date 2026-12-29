@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type EvidenceEvent = {
+type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number } };\ntype V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; limitations: string[] };\ntype EvidenceEvent = {
   id: string;
   candidate: string;
   action: "evidence_added" | "status_changed";
@@ -12,7 +12,7 @@ type EvidenceEvent = {
   proves: string;
   disposition: "active" | "disputed" | "superseded";
   confidence: "claimed" | "verified";
-  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; proxy?: { pattern: "eip1967"; implementation: string | null; admin: string | null; beacon: string | null; readStatus?: "complete" | "partial" }; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
+  v4?: V4Observation; verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; proxy?: { pattern: "eip1967"; implementation: string | null; admin: string | null; beacon: string | null; readStatus?: "complete" | "partial" }; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
   createdAt: string;
   relatedEventId?: string;
   area?: "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
@@ -83,7 +83,7 @@ export default function CandidateLedger() {
   const [checkCandidate, setCheckCandidate] = useState("");
   const [checkNetwork, setCheckNetwork] = useState("elysium");
   const [checkAddress, setCheckAddress] = useState("");
-  const [checkBusy, setCheckBusy] = useState(false);
+  const [checkBusy, setCheckBusy] = useState(false);\n  const [v4Busy, setV4Busy] = useState(false);
 
   useEffect(() => {
     try {
@@ -225,6 +225,42 @@ export default function CandidateLedger() {
     } finally { setCheckBusy(false); }
   }
 
+  async function runV4Check(event: React.FormEvent) {
+    event.preventDefault();
+    const name = checkCandidate.trim(), address = checkAddress.trim();
+    if (!name || !/^0x[0-9a-fA-F]{40}$/.test(address)) { setMessage("Enter a candidate name and valid Elysium token contract address."); return; }
+    setV4Busy(true); setMessage("");
+    try {
+      const response = await fetch("/api/verify/uniswap-v4", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address }), signal: AbortSignal.timeout(90000) });
+      const data: unknown = await response.json();
+      if (!response.ok || !data || typeof data !== "object") throw new Error(data && typeof data === "object" && "error" in data && typeof data.error === "string" ? data.error : "Uniswap v4 check failed.");
+      const result = data as Record<string, unknown>;
+      if (result.chainId !== 99901 || result.address !== address || typeof result.checkedAt !== "string" || Number.isNaN(Date.parse(result.checkedAt)) || typeof result.poolManager !== "string" || typeof result.searchedFromBlock !== "string" || typeof result.searchedToBlock !== "string" || !Array.isArray(result.pools) || !Array.isArray(result.limitations) || !Number.isInteger(result.poolCountDetected) || typeof result.resultsTruncated !== "boolean") throw new Error("The v4 response failed strict chain, address, range, or result validation.");
+      const observation = result as unknown as V4Observation;
+      if (observation.pools.length > 25 || observation.pools.some((pool) => !pool || typeof pool.poolId !== "string" || !/^0x[0-9a-f]{64}$/i.test(pool.poolId) || !/^0x[0-9a-f]{40}$/i.test(pool.currency0) || !/^0x[0-9a-f]{40}$/i.test(pool.currency1) || typeof pool.netLiquidityDeltaFromEvents !== "string" || !/^[-]?\d+$/.test(pool.netLiquidityDeltaFromEvents))) throw new Error("The v4 response contained an invalid pool observation.");
+      const record: EvidenceEvent = { id: crypto.randomUUID(), candidate: name, action: "evidence_added", claim: `Uniswap v4 PoolManager event scan observed ${observation.poolCountDetected} pool(s) containing ${address} across blocks ${observation.searchedFromBlock}–${observation.searchedToBlock}.`, sourceUrl: "", sourceType: "onchain", proves: observation.limitations.join(" "), disposition: "active", confidence: "verified", area: "liquidity", createdAt: new Date().toISOString(), v4: observation };
+      setEvents((current) => [...current, record]);
+      setMessage(`Appended a bounded v4 event observation: ${observation.poolCountDetected} pool(s) detected; ${observation.pools.length} shown. This is not TVL, usable depth, or bridge proof.`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Uniswap v4 check failed."); }
+    finally { setV4Busy(false); }
+  }
+
+  async function recheckWatchlist(name: string) {
+    const targets = events.filter((item) => item.candidate === name && item.action === "evidence_added" && item.verification);
+    if (!targets.length) { setMessage("No prior contract checks are available for this candidate."); return; }
+    setCheckBusy(true); let passed = 0, failed = 0;
+    for (const item of targets) {
+      const v = item.verification!;
+      try {
+        const response = await fetch(v.method === "elysium_rpc" ? "/api/verify/elysium-token" : "/api/verify/home-token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(v.method === "elysium_rpc" ? { address: v.address } : { network: ({1:"ethereum",56:"bsc",42161:"arbitrum",137:"polygon",8453:"base"} as Record<number,string>)[v.chainId], address: v.address }), signal: AbortSignal.timeout(20000) });
+        const result = await response.json();
+        if (!response.ok || result.chainId !== v.chainId || result.address?.toLowerCase() !== v.address.toLowerCase() || typeof result.blockHash !== "string") throw new Error("check failed");
+        passed++;
+      } catch { failed++; }
+    }
+    setCheckBusy(false); setMessage(`Watchlist recheck for ${name}: ${passed} successful, ${failed} failed. Use the contract-check form to append fresh block-pinned records.`);
+  }
+
   function shareCandidate(name: string) {
     const candidateEvents = events.filter((event) => event.candidate === name);
     const snapshot = {
@@ -277,6 +313,12 @@ export default function CandidateLedger() {
       <label className="field field-wide"><span>Token contract address *</span><input value={checkAddress} onChange={(e) => setCheckAddress(e.target.value)} placeholder="0x…" required/></label>
       <div className="ledger-actions"><button className="button button-primary" type="submit" disabled={checkBusy}>{checkBusy ? "Checking public RPC…" : "Run check + append verified observation"}</button></div>
     </form>
+    <form className="ledger-form verification-ledger-form" onSubmit={runV4Check}>
+      <div className="ledger-form-intro"><p className="eyebrow">MARKET OBSERVATION / UNISWAP V4</p><h3>Check Elysium v4 pools.</h3><p className="muted">Scans the bounded recent block range for pools containing this token and records initialization, liquidity-change and swap events.</p></div>
+      <label className="field"><span>Candidate / project name *</span><input value={checkCandidate} onChange={(e) => setCheckCandidate(e.target.value)} placeholder="Project name" required/></label>
+      <label className="field"><span>Elysium token contract address *</span><input value={checkAddress} onChange={(e) => setCheckAddress(e.target.value)} placeholder="0x…" required/></label>
+      <div className="ledger-actions"><button className="button button-primary" type="submit" disabled={v4Busy}>{v4Busy ? "Scanning v4 events…" : "Run v4 check + append observation"}</button></div>
+    </form>
     <form className="ledger-form" onSubmit={addEvidence}>
       <label className="field"><span>Candidate / project name *</span><input value={candidate} onChange={(e) => setCandidate(e.target.value)} list="ledger-candidates" placeholder="Project name" required/><datalist id="ledger-candidates">{candidates.map((name) => <option key={name} value={name}/>)}</datalist></label>
       <label className="field"><span>Evidence source type</span><select value={sourceType} onChange={(e) => setSourceType(e.target.value as EvidenceEvent["sourceType"])}><option value="project_submission">Project submission</option><option value="official_announcement">Official public announcement</option><option value="public_api">Public API</option><option value="onchain">On-chain reference supplied</option><option value="manual_review">Manual review note</option></select></label>
@@ -288,12 +330,12 @@ export default function CandidateLedger() {
     </form>
     {message && <p className="form-feedback" role="status">{message}</p>}
     <div className="ledger-timeline"><div className="ledger-timeline-head"><h3>Evidence timeline</h3><span>{visibleEvents.length} shown / {events.length} total</span></div>
-      <label className="ledger-filter"><span>FILTER CANDIDATE</span><select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)}><option value="all">All candidates</option>{candidates.map((name) => <option key={name} value={name}>{name}</option>)}</select>{selectedCandidate !== "all" && <button className="button button-quiet" type="button" onClick={() => shareCandidate(selectedCandidate)}>Share candidate profile ↗</button>}</label>
+      <label className="ledger-filter"><span>FILTER CANDIDATE</span><select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)}><option value="all">All candidates</option>{candidates.map((name) => <option key={name} value={name}>{name}</option>)}</select>{selectedCandidate !== "all" && <><button className="button button-quiet" type="button" onClick={() => shareCandidate(selectedCandidate)}>Share candidate profile ↗</button><button className="button button-quiet" type="button" disabled={checkBusy} onClick={() => recheckWatchlist(selectedCandidate)}>Recheck watchlist ↻</button></>}</label>
       {visibleEvents.length === 0 ? <div className="ledger-empty">No candidate evidence recorded yet. Add a note above; an honest empty ledger is better than invented listings.</div> :
         visibleEvents.map((event) => <article className="ledger-event" key={event.id}>
           <div className="ledger-event-top"><strong>{event.candidate}</strong><span>{new Date(event.createdAt).toLocaleString()}</span></div>
           <p>{event.claim}</p>
-          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}{event.verification && <small>RPC read · {event.verification.network} ({event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}{event.verification.blockNumber ? ` · block ${event.verification.blockNumber}` : ""}{event.verification.blockHash ? ` · hash ${event.verification.blockHash}` : ""}{event.verification.dataSource ? ` · source ${event.verification.dataSource}` : ""}{event.verification.proxy?.implementation ? ` · EIP-1967 implementation ${event.verification.proxy.implementation}` : ""}{event.verification.proxy?.admin ? ` · EIP-1967 admin ${event.verification.proxy.admin}` : ""}{event.verification.proxy?.beacon ? ` · EIP-1967 beacon ${event.verification.proxy.beacon}` : ""}</small>}
+          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}{event.v4 && <small>V4 · {event.v4.poolCountDetected} pool(s) · blocks {event.v4.searchedFromBlock}–{event.v4.searchedToBlock} · {event.v4.pools.map((pool) => `${pool.poolId.slice(0, 12)}… ${pool.currency0}/${pool.currency1}; ${pool.liquidityChangeEvents} liquidity events; net event delta ${pool.netLiquidityDeltaFromEvents}; ${pool.lastSwap ? `last swap block ${pool.lastSwap.blockNumber}` : "no swap observed"}`).join(" | ")}</small>}{event.verification && <small>RPC read · {event.verification.network} ({event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}{event.verification.blockNumber ? ` · block ${event.verification.blockNumber}` : ""}{event.verification.blockHash ? ` · hash ${event.verification.blockHash}` : ""}{event.verification.dataSource ? ` · source ${event.verification.dataSource}` : ""}{event.verification.proxy?.implementation ? ` · EIP-1967 implementation ${event.verification.proxy.implementation}` : ""}{event.verification.proxy?.admin ? ` · EIP-1967 admin ${event.verification.proxy.admin}` : ""}{event.verification.proxy?.beacon ? ` · EIP-1967 beacon ${event.verification.proxy.beacon}` : ""}</small>}
           <div className="ledger-review-actions">{!latestDisposition.has(event.id) && <><button type="button" onClick={() => changeStatus(event, "disputed")}>Append dispute</button><button type="button" onClick={() => changeStatus(event, "superseded")}>Mark superseded</button></>}</div></>}
           {event.action === "status_changed" && <div className="ledger-meta"><span>LOCAL REVIEW EVENT</span><b>{event.disposition.toUpperCase()}</b>{event.relatedEventId && <span>Ref: {event.relatedEventId.slice(0, 8)}</span>}</div>}
         </article>)}
