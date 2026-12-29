@@ -12,13 +12,21 @@ type EvidenceEvent = {
   proves: string;
   disposition: "active" | "disputed" | "superseded";
   confidence: "claimed" | "verified";
-  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
+  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; proxy?: { pattern: "eip1967"; implementation: string | null; admin: string | null; beacon: string | null; readStatus?: "complete" | "partial" }; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
   createdAt: string;
   relatedEventId?: string;
   area?: "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
 };
 
 const STORAGE_KEY = "montra-listings:evidence-ledger:v1";
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const MAX_EVENTS = 5000;
+function validSourceUrl(value: string) {
+  if (value === "") return true;
+  if (value.length > 2048) return false;
+  try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; }
+  catch { return false; }
+}
 const sourceLabels: Record<EvidenceEvent["sourceType"], string> = {
   project_submission: "Project submission",
   official_announcement: "Official public announcement",
@@ -30,21 +38,35 @@ const sourceLabels: Record<EvidenceEvent["sourceType"], string> = {
 function isEvent(value: unknown): value is EvidenceEvent {
   if (!value || typeof value !== "object") return false;
   const item = value as Partial<EvidenceEvent>;
-  return typeof item.id === "string" && typeof item.candidate === "string" &&
+  const baseValid = typeof item.id === "string" && item.id.length <= 128 && typeof item.candidate === "string" && item.candidate.length > 0 && item.candidate.length <= 120 &&
     (item.action === "evidence_added" || item.action === "status_changed") &&
-    typeof item.claim === "string" && typeof item.createdAt === "string" &&
+    typeof item.claim === "string" && item.claim.length <= 2000 && typeof item.createdAt === "string" && !Number.isNaN(Date.parse(item.createdAt)) &&
     ["active", "disputed", "superseded"].includes(String(item.disposition)) &&
     ["project_submission", "official_announcement", "public_api", "onchain", "manual_review"].includes(String(item.sourceType)) &&
-    typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) && typeof item.proves === "string" &&
-    (item.relatedEventId === undefined || typeof item.relatedEventId === "string") &&
-    (item.confidence === "claimed" || (item.confidence === "verified" && item.action === "evidence_added" && !!item.verification &&
-      (item.verification.method === "elysium_rpc" || item.verification.method === "home_chain_rpc") &&
-      typeof item.verification.network === "string" && Number.isInteger(item.verification.chainId) &&
-      /^0x[0-9a-fA-F]{40}$/.test(item.verification.address) && typeof item.verification.contractFound === "boolean" &&
-      typeof item.verification.checkedAt === "string" &&
-      (item.verification.symbol === null || typeof item.verification.symbol === "string") &&
-      (item.verification.decimals === null || Number.isInteger(item.verification.decimals)) &&
-      (item.verification.totalSupplyRaw === null || typeof item.verification.totalSupplyRaw === "string")));
+    typeof item.sourceUrl === "string" && validSourceUrl(item.sourceUrl) &&
+    typeof item.proves === "string" && item.proves.length <= 2000 &&
+    (item.relatedEventId === undefined || typeof item.relatedEventId === "string");
+  if (!baseValid) return false;
+  if (item.confidence === "claimed") return true;
+  if (item.confidence !== "verified" || item.action !== "evidence_added" || !item.verification) return false;
+  const v = item.verification;
+  if (!["elysium_rpc", "home_chain_rpc"].includes(v.method) ||
+      typeof v.network !== "string" || !Number.isInteger(v.chainId) ||
+      !/^0x[0-9a-fA-F]{40}$/.test(v.address) || typeof v.contractFound !== "boolean" ||
+      typeof v.checkedAt !== "string" || Number.isNaN(Date.parse(v.checkedAt)) ||
+      (v.symbol !== null && typeof v.symbol !== "string") ||
+      (v.decimals !== null && !Number.isInteger(v.decimals)) ||
+      (v.totalSupplyRaw !== null && (typeof v.totalSupplyRaw !== "string" || !/^\d+$/.test(v.totalSupplyRaw))) ||
+      (v.blockNumber !== undefined && !/^0x[0-9a-f]+$/i.test(v.blockNumber)) ||
+      (v.blockHash !== undefined && !/^0x[0-9a-f]{64}$/i.test(v.blockHash)) ||
+      (v.dataSource !== undefined && typeof v.dataSource !== "string")) return false;
+  if (v.proxy) {
+    if (v.proxy.pattern !== "eip1967" || (v.proxy.readStatus !== undefined && !["complete", "partial"].includes(v.proxy.readStatus))) return false;
+    for (const address of [v.proxy.implementation, v.proxy.admin, v.proxy.beacon]) {
+      if (address !== null && !/^0x[0-9a-f]{40}$/i.test(address)) return false;
+    }
+  }
+  return true;
 }
 
 export default function CandidateLedger() {
@@ -143,24 +165,51 @@ export default function CandidateLedger() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(isElysium ? { address } : { network: checkNetwork, address }),
+        signal: AbortSignal.timeout(20000),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Public contract check failed.");
-      const network = isElysium ? "Elysium" : data.network;
-      const chainId = Number(data.chainId);
-      const checkedAt = String(data.checkedAt);
-      const contractFound = Boolean(data.contractFound);
+      const data: unknown = await response.json();
+      if (!response.ok) throw new Error(data && typeof data === "object" && "error" in data && typeof data.error === "string" ? data.error : "Public contract check failed.");
+      if (!data || typeof data !== "object") throw new Error("The verifier returned an invalid response.");
+      const result = data as Record<string, unknown>;
+      const expectedChainId = isElysium ? 99901 : ({ ethereum: 1, bsc: 56, arbitrum: 42161, polygon: 137, base: 8453 } as Record<string, number>)[checkNetwork];
+      if (result.address !== address || result.chainId !== expectedChainId || typeof result.contractFound !== "boolean" ||
+          typeof result.checkedAt !== "string" || Number.isNaN(Date.parse(result.checkedAt)) ||
+          typeof result.blockNumber !== "string" || !/^0x[0-9a-f]+$/i.test(result.blockNumber) ||
+          typeof result.blockHash !== "string" || !/^0x[0-9a-f]{64}$/i.test(result.blockHash) ||
+          typeof result.dataSource !== "string") throw new Error("The verifier response failed strict chain, address, block, or timestamp validation.");
+      const network = isElysium ? "Elysium" : typeof result.network === "string" ? result.network : "";
+      if (!network) throw new Error("The verifier did not identify the selected network.");
+      const chainId = expectedChainId;
+      const checkedAt = result.checkedAt;
+      const contractFound = result.contractFound;
       const verification: NonNullable<EvidenceEvent["verification"]> = {
         method: isElysium ? "elysium_rpc" : "home_chain_rpc",
         network, chainId, address, contractFound, checkedAt,
-        symbol: typeof data.symbol === "string" ? data.symbol : null,
-        decimals: Number.isInteger(data.decimals) ? data.decimals : null,
-        totalSupplyRaw: typeof data.totalSupplyRaw === "string" ? data.totalSupplyRaw : null,
+        blockNumber: result.blockNumber, blockHash: result.blockHash, dataSource: result.dataSource,
+        proxy: result.proxy && typeof result.proxy === "object" ? result.proxy as NonNullable<EvidenceEvent["verification"]>["proxy"] : undefined,
+        symbol: typeof result.symbol === "string" ? result.symbol : null,
+        decimals: Number.isInteger(result.decimals) ? result.decimals as number : null,
+        totalSupplyRaw: typeof result.totalSupplyRaw === "string" ? result.totalSupplyRaw : null,
       };
       const claimText = contractFound
-        ? `Contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at ${checkedAt}.`
-        : `No contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at ${checkedAt}.`;
-      const scope = "This RPC observation supports only whether bytecode was returned for this exact address on this chain at check time. Any returned ERC-20 metadata calls are recorded separately. It does not establish token ownership, home/Elysium equivalence, bridge backing, registry membership, Montra approval, liquidity, or trading status.";
+        ? `Contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at block ${verification.blockNumber} (${verification.blockHash}).`
+        : `No contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at block ${verification.blockNumber} (${verification.blockHash}).`;
+      const previous = [...events].reverse().find((item) => item.action === "evidence_added" &&
+        item.candidate === name && item.verification?.chainId === chainId &&
+        item.verification.address.toLowerCase() === address.toLowerCase());
+      let comparison = "First observation for this candidate, chain, and address.";
+      if (previous?.verification) {
+        const before = previous.verification;
+        const same = before.contractFound === contractFound &&
+          before.symbol === verification.symbol && before.decimals === verification.decimals &&
+          before.totalSupplyRaw === verification.totalSupplyRaw &&
+          before.proxy?.implementation === verification.proxy?.implementation &&
+          before.proxy?.admin === verification.proxy?.admin && before.proxy?.beacon === verification.proxy?.beacon;
+        comparison = same
+          ? "Re-run comparison: MATCHES the previous recorded contract and metadata observation (at different pinned blocks)."
+          : "Re-run comparison: CHANGED from the previous recorded contract or metadata observation. Review both timestamps and block hashes.";
+      }
+      const scope = "This RPC observation supports only whether bytecode was returned for this exact address on this chain at check time. Any returned ERC-20 metadata calls are recorded separately. It is pinned to one block and does not establish token ownership, home/Elysium equivalence, bridge backing, registry membership, Montra approval, liquidity, or trading status.";
       setEvents((current) => [...current, {
         id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `ev-${Date.now()}-${Math.random().toString(36).slice(2)}`,
         candidate: name, action: "evidence_added", claim: claimText,
@@ -170,7 +219,7 @@ export default function CandidateLedger() {
         createdAt: new Date().toISOString(), verification,
       }]);
       setCheckCandidate(name);
-      setMessage("A timestamped, scope-limited RPC observation was appended as Verified. This verifies only the recorded contract-read result, not the wider project or listing claim.");
+      setMessage(`A timestamped, scope-limited RPC observation was appended. ${comparison} This verifies only the recorded contract-read result, not the wider project or listing claim.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Public contract check failed.");
     } finally { setCheckBusy(false); }
@@ -205,14 +254,16 @@ export default function CandidateLedger() {
   async function importLedger(file?: File) {
     if (!file) return;
     try {
+      if (file.size > MAX_IMPORT_BYTES) throw new Error("Ledger file is too large (maximum 2 MB).");
       const parsed = JSON.parse(await file.text());
       if (parsed?.format !== "montra-listings-evidence-ledger" || parsed?.version !== 1 || !Array.isArray(parsed.events)) throw new Error("Unsupported ledger format.");
-      const imported = parsed.events.filter(isEvent) as EvidenceEvent[];
+      if (parsed.events.length > MAX_EVENTS) throw new Error("Ledger contains too many events (maximum 5,000).");
+      const imported = (parsed.events.filter(isEvent) as EvidenceEvent[]).map((item) => item.confidence === "verified" ? { ...item, confidence: "claimed" as const } : item);
       setEvents((current) => {
         const ids = new Set(current.map((item) => item.id));
         return [...current, ...imported.filter((item) => !ids.has(item.id))];
       });
-      setMessage(`Imported ${imported.length} valid event(s); duplicate IDs were ignored.`);
+      setMessage(`Imported ${imported.length} valid event(s); duplicate IDs were ignored. Imported RPC labels were downgraded to Claimed until re-run here.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not import this ledger."); }
   }
 
@@ -242,7 +293,7 @@ export default function CandidateLedger() {
         visibleEvents.map((event) => <article className="ledger-event" key={event.id}>
           <div className="ledger-event-top"><strong>{event.candidate}</strong><span>{new Date(event.createdAt).toLocaleString()}</span></div>
           <p>{event.claim}</p>
-          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}{event.verification && <small>RPC read · {event.verification.network} ({event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}</small>}
+          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>{event.confidence === "verified" ? "VERIFIED · LIMITED SCOPE" : "CLAIMED"}</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}{event.verification && <small>RPC read · {event.verification.network} ({event.verification.chainId}) · {event.verification.address} · {event.verification.contractFound ? "bytecode returned" : "no bytecode returned"}{event.verification.symbol ? ` · symbol ${event.verification.symbol}` : ""}{event.verification.decimals !== null ? ` · decimals ${event.verification.decimals}` : ""}{event.verification.totalSupplyRaw ? ` · raw supply ${event.verification.totalSupplyRaw}` : ""}{event.verification.blockNumber ? ` · block ${event.verification.blockNumber}` : ""}{event.verification.blockHash ? ` · hash ${event.verification.blockHash}` : ""}{event.verification.dataSource ? ` · source ${event.verification.dataSource}` : ""}{event.verification.proxy?.implementation ? ` · EIP-1967 implementation ${event.verification.proxy.implementation}` : ""}{event.verification.proxy?.admin ? ` · EIP-1967 admin ${event.verification.proxy.admin}` : ""}{event.verification.proxy?.beacon ? ` · EIP-1967 beacon ${event.verification.proxy.beacon}` : ""}</small>}
           <div className="ledger-review-actions">{!latestDisposition.has(event.id) && <><button type="button" onClick={() => changeStatus(event, "disputed")}>Append dispute</button><button type="button" onClick={() => changeStatus(event, "superseded")}>Mark superseded</button></>}</div></>}
           {event.action === "status_changed" && <div className="ledger-meta"><span>LOCAL REVIEW EVENT</span><b>{event.disposition.toUpperCase()}</b>{event.relatedEventId && <span>Ref: {event.relatedEventId.slice(0, 8)}</span>}</div>}
         </article>)}

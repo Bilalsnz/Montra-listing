@@ -15,6 +15,7 @@ This is an independent community project. It is not an official Montra product, 
 - Project dossier builder at `/dossier`, with shareable URL-fragment dossiers and downloadable Markdown export.
 - Read-only Elysium token check at `/api/verify/elysium-token`: verifies RPC chain ID 99901, contract bytecode, and available ERC-20 metadata.
 - Read-only home-chain token check at `/api/verify/home-token`: supports Ethereum, BNB Smart Chain, Arbitrum One, Polygon, and Base through fixed RPC allowlists; verifies expected chain ID, bytecode, and available ERC-20 metadata.
+- Bounded Uniswap v4 Elysium event check at `/api/verify/uniswap-v4`: checks up to 10,000 blocks for initialized pools containing a supplied token, then reads matching liquidity-change and swap logs from the documented PoolManager. Reports pool IDs, paired asset addresses, fee, hooks, event deltas, and latest swap observations; it does not calculate TVL or certify usable depth.
 - Typed listing-candidate, sourced-field, evidence, confidence, and verification-check domain models.
 - Local candidate evidence ledger at the bottom of `/dossier`, with append-style evidence notes, readiness-area tags, dispute/supersede events, candidate filtering, JSON export/import, and browser-local storage. The timeline derives each evidence item's current disposition from its latest review event.
 - Individual shareable candidate profiles at `/candidate/[slug]`, generated from a selected candidate in the ledger. Each URL contains a read-only snapshot of that candidate's evidence and local review history, grouped into readiness areas with an explicit evidence inventory and no automatic readiness score.
@@ -37,13 +38,13 @@ Important semantics:
 - **Not detected** means configured public checks found no evidence at the time checked; it does not prove an event never happened.
 - Pool existence does not prove adequate liquidity.
 - A project claim never proves Montra approval or official listing membership.
-- Official membership requires an authoritative public Montra registry or equivalent source once available.
+- Official membership requires an authoritative public Montra registry or equivalent source once available. Montra's public Listings documentation describes canonical HyperEVM-to-Elysium routing and lock/mint or burn/mint models, but that description alone does not establish a candidate's exact home/Elysium token mapping or backing. Per-token bridge verification remains unavailable until an authoritative mapping and independently reconcilable origin/destination evidence can be checked.
 
 ## Dossier privacy and limitations
 
-The current dossier builder does not persist submissions to a server or send them to Montra. It creates a shareable URL fragment and a downloadable Markdown report. Anyone with the share link can read the encoded information, so users must not include confidential data. Candidate profile links are immutable snapshots encoded in the URL fragment; they do not update when the local ledger changes, and anyone with the link can read them. The candidate evidence ledger is also local-only: it uses this browser’s local storage and can be exported/imported as JSON. It is not tamper-proof, not a public candidate database, and not an official Montra record. All manually entered ledger items remain claimed; pasted transaction links are not independently verified.
+The current dossier builder does not persist submissions to a server or send them to Montra. It creates a shareable URL fragment and a downloadable Markdown report. Anyone with the share link can read the encoded information, so users must not include confidential data. Candidate profile links are immutable snapshots encoded in the URL fragment; they do not update when the local ledger changes, and anyone with the link can read them. RPC observations carried by shared snapshots or imported JSON are downgraded to Claimed until re-run locally; snapshot contents are not signed. The candidate evidence ledger is also local-only: it uses this browser’s local storage and can be exported/imported as JSON. It is not tamper-proof, not a public candidate database, and not an official Montra record. All manually entered ledger items remain claimed; pasted transaction links are not independently verified.
 
-The Elysium check is a narrow public RPC read. It checks chain ID, bytecode, and optional ERC-20 symbol/decimals/totalSupply calls. It does not prove bridge backing, token ownership, official Montra registry membership, approval, liquidity, or market opening. The RPC URL can be overridden with `ELYSIUM_RPC_URL`; the endpoint verifies chain ID 99901 before returning a result.
+The Elysium and supported home-chain checks are narrow public RPC reads pinned to a single block number and hash. Bytecode, optional ERC-20 symbol/decimals/totalSupply calls, and common EIP-1967 implementation/admin/beacon storage-slot reads use that same block tag. A missing or unreadable proxy slot is not proof that a contract is not proxied. It does not prove bridge backing, token ownership, official Montra registry membership, approval, liquidity, or market opening. The RPC URL can be overridden with `ELYSIUM_RPC_URL`; the endpoint verifies chain ID 99901 before returning a result.
 
 ## Run locally
 
@@ -65,6 +66,26 @@ npm run dev
 9. [x] Add categorized evidence and individual shareable candidate readiness snapshots.
 10. [ ] Add independent source adapters and claim-specific reproducible checks before any evidence can be elevated beyond claimed.
 11. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
+
+## Bridge verification boundary
+
+Montra's public Listings documentation describes possible bridge routes and representation models (including lock-and-mint and burn-and-mint). It does not publish a universal mapping for every candidate token. The app therefore does not infer a bridge route or token equivalence from matching metadata. Candidate-specific mappings remain **Not independently established** unless an authoritative route-specific source and origin/destination evidence are available. Reference: https://montralaunch.com/docs/listings
+
+## Uniswap v4 deployment reference
+
+Uniswap's official deployment documentation lists Elysium (chain ID 99901) PoolManager `0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1`, PositionManager `0x1d1C51b9d07fD27d36412A2b66CC23D19Eb3E518`, and StateView `0x27eD73aE0652fdCf71d6793412A7525f32bE9dfE`. These are reference addresses only; this repository does not yet monitor v4 pool initialization, liquidity changes, or swaps. A pool's existence would not prove token identity, active liquidity, or usable market depth. Source: https://developers.uniswap.org/docs/protocols/v4/deployments
+
+## Pre-deployment checklist
+
+- [ ] Review the complete mobile tap-through on `/`, `/methodology`, `/dossier`, and a generated `/candidate/[slug]` share link.
+- [ ] Test an existing v1 JSON export and an existing v1 share URL before release; imported/shared RPC observations must remain Claimed until re-run.
+- [ ] Confirm Elysium RPC reports chain ID 99901 and verify a known contract check at a pinned block; verify wrong-chain, timeout, malformed response, and RPC outage behavior.
+- [ ] Test the Uniswap v4 endpoint with a known pool and a token with no pool; confirm the searched block range is visible and RPC range/rate-limit failures are not presented as empty results.
+- [ ] Confirm no candidate is marked Seeding or Open without the required verified evidence; no bridge equivalence is inferred from metadata.
+- [ ] Confirm shared profile URLs contain no confidential data. They are public, immutable URL-fragment snapshots.
+- [ ] Keep `ELYSIUM_RPC_URL` server-side only. No private keys, wallet connection, transaction signing, paid API, database, or secret in client bundles.
+- [ ] Verify CI build is green and review dependency audit findings before deployment.
+- [ ] Confirm independent-project wording and no Montra approval/listing claims are implied.
 
 ## Stack
 
