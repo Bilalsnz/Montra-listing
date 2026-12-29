@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { validateV4Observation, compareObservations } from "../../lib/evidence-engine.mjs";
+import { validateV4Observation, compareObservations } from "../../lib/evidence-engine.mjs";
 
 type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number } };
 type V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; limitations: string[] };
@@ -18,6 +19,7 @@ type EvidenceEvent = {
   v4?: V4Observation; verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; blockNumber?: string; blockHash?: string; dataSource?: string; proxy?: { pattern: "eip1967"; implementation: string | null; admin: string | null; beacon: string | null; readStatus?: "complete" | "partial" }; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
   createdAt: string;
   relatedEventId?: string;
+  checkFailure?: { checkedAt: string; method: string; reason: string };
   area?: "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
 };
 
@@ -248,19 +250,20 @@ export default function CandidateLedger() {
   }
 
   async function recheckWatchlist(name: string) {
-    const targets = events.filter((item) => item.candidate === name && item.action === "evidence_added" && item.verification);
-    if (!targets.length) { setMessage("No prior contract checks are available for this candidate."); return; }
-    setCheckBusy(true); let passed = 0, failed = 0;
-    for (const item of targets) {
-      const v = item.verification!;
-      try {
-        const response = await fetch(v.method === "elysium_rpc" ? "/api/verify/elysium-token" : "/api/verify/home-token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(v.method === "elysium_rpc" ? { address: v.address } : { network: ({1:"ethereum",56:"bsc",42161:"arbitrum",137:"polygon",8453:"base"} as Record<number,string>)[v.chainId], address: v.address }), signal: AbortSignal.timeout(20000) });
-        const result = await response.json();
-        if (!response.ok || result.chainId !== v.chainId || result.address?.toLowerCase() !== v.address.toLowerCase() || typeof result.blockHash !== "string") throw new Error("check failed");
-        passed++;
-      } catch { failed++; }
-    }
-    setCheckBusy(false); setMessage(`Watchlist recheck for ${name}: ${passed} successful, ${failed} failed. Use the contract-check form to append fresh block-pinned records.`);
+    const targets = [...new Map(events.filter(e=>e.candidate===name&&e.action==="evidence_added"&&e.verification).map(e=>[`${e.verification!.chainId}:${e.verification!.address.toLowerCase()}`,e])).values()];
+    const v4Targets = [...new Map(events.filter(e=>e.candidate===name&&e.action==="evidence_added"&&e.v4).map(e=>[e.v4!.address.toLowerCase(),e])).values()];
+    if(!targets.length&&!v4Targets.length){setMessage("No prior automated checks are available for this candidate.");return;}
+    setCheckBusy(true);let passed=0,failed=0,changed=0;
+    for(const item of targets){const v=item.verification!;const network=({1:"ethereum",56:"bsc",42161:"arbitrum",137:"polygon",8453:"base"} as Record<number,string>)[v.chainId];try{
+      if(v.method==="home_chain_rpc"&&!network)throw new Error("Unsupported saved network.");
+      const response=await fetch(v.method==="elysium_rpc"?"/api/verify/elysium-token":"/api/verify/home-token",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(v.method==="elysium_rpc"?{address:v.address}:{network,address:v.address}),signal:AbortSignal.timeout(20000)});
+      const raw:unknown=await response.json();if(!response.ok||!raw||typeof raw!=="object")throw new Error("RPC check unavailable.");
+      const r=raw as Record<string,unknown>;if(r.chainId!==v.chainId||typeof r.address!=="string"||r.address.toLowerCase()!==v.address.toLowerCase()||typeof r.blockHash!=="string"||typeof r.blockNumber!=="string"||typeof r.checkedAt!=="string")throw new Error("RPC response failed chain/address/block validation.");
+      const next={contractFound:r.contractFound,symbol:r.symbol,decimals:r.decimals,totalSupplyRaw:r.totalSupplyRaw,proxy:r.proxy},before={contractFound:v.contractFound,symbol:v.symbol,decimals:v.decimals,totalSupplyRaw:v.totalSupplyRaw,proxy:v.proxy};if(compareObservations(before,next)==="Changed")changed++;
+      setEvents(cur=>[...cur,{...item,id:`recheck-${Date.now()}-${Math.random().toString(36).slice(2)}`,claim:`Recheck at ${r.checkedAt}: bytecode ${r.contractFound?"returned":"not returned"} for ${v.address} on chain ${v.chainId}.`,createdAt:String(r.checkedAt),verification:{...v,contractFound:r.contractFound as boolean,checkedAt:String(r.checkedAt),blockNumber:r.blockNumber as string,blockHash:r.blockHash as string,dataSource:String(r.dataSource||"configured RPC"),symbol:typeof r.symbol==="string"?r.symbol:null,decimals:Number.isInteger(r.decimals)?r.decimals as number:null,totalSupplyRaw:typeof r.totalSupplyRaw==="string"?r.totalSupplyRaw:null},confidence:"verified"}]);passed++;
+    }catch(error){failed++;const at=new Date().toISOString();setEvents(cur=>[...cur,{id:`failed-${Date.now()}-${Math.random().toString(36).slice(2)}`,candidate:name,action:"evidence_added",claim:`Automated recheck unavailable for ${v.address} on chain ${v.chainId}: ${error instanceof Error?error.message:"RPC failure"}`,sourceUrl:"",sourceType:"public_api",proves:"A failed check is unknown; it is not evidence that the contract or market does not exist.",disposition:"active",confidence:"claimed",createdAt:at,checkFailure:{checkedAt:at,method:v.method,reason:error instanceof Error?error.message:"RPC failure"},area:item.area}]);}}
+    for(const item of v4Targets){const address=item.v4!.address;try{const response=await fetch("/api/verify/uniswap-v4",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({address}),signal:AbortSignal.timeout(90000)});const raw:unknown=await response.json();if(!response.ok||!validateV4Observation(raw))throw new Error("v4 check unavailable or invalid.");const observation=raw as V4Observation;setEvents(cur=>[...cur,{id:`v4-${Date.now()}-${Math.random().toString(36).slice(2)}`,candidate:name,action:"evidence_added",claim:`V4 recheck observed ${observation.poolCountDetected} pool(s) for ${address} across ${observation.searchedFromBlock}–${observation.searchedToBlock}.`,sourceUrl:"",sourceType:"onchain",proves:observation.limitations.join(" "),disposition:"active",confidence:"verified",createdAt:observation.checkedAt,v4:observation,area:"liquidity"}]);passed++;}catch(error){failed++;const at=new Date().toISOString();setEvents(cur=>[...cur,{id:`v4-failed-${Date.now()}-${Math.random().toString(36).slice(2)}`,candidate:name,action:"evidence_added",claim:`Automated v4 recheck unavailable for ${address}: ${error instanceof Error?error.message:"RPC failure"}`,sourceUrl:"",sourceType:"public_api",proves:"Failed v4 reads remain unknown and are not negative market evidence.",disposition:"active",confidence:"claimed",createdAt:at,checkFailure:{checkedAt:at,method:"uniswap_v4",reason:error instanceof Error?error.message:"RPC failure"},area:"liquidity"}]);}}
+    setCheckBusy(false);setMessage(`Watchlist recheck for ${name}: ${passed} observations appended, ${changed} changed, ${failed} unavailable. Prior records retained.`);
   }
 
   function shareCandidate(name: string) {
@@ -305,6 +308,7 @@ export default function CandidateLedger() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not import this ledger."); }
   }
 
+  useEffect(()=>{if(!ready)return;const run=()=>{if(document.visibilityState!=="visible")return;const key="montra-listings:last-watchlist-recheck";const last=Number(localStorage.getItem(key)||"0");if(Date.now()-last<15*60*1000)return;localStorage.setItem(key,String(Date.now()));const names=[...new Set(events.filter(e=>e.action==="evidence_added"&&(e.verification||e.v4)).map(e=>e.candidate))];names.forEach(name=>{void recheckWatchlist(name);});};document.addEventListener("visibilitychange",run);const timer=window.setTimeout(run,1200);return()=>{document.removeEventListener("visibilitychange",run);window.clearTimeout(timer);};},[ready]);
   return <section className="ledger-section">
     <div className="ledger-heading"><div><p className="eyebrow">CANDIDATE RECORD / LOCAL EVIDENCE HISTORY</p><h2>Keep a record<br/><em>of every claim.</em></h2><p className="muted">Create a local candidate timeline. New notes and review decisions are appended; previous entries are retained in the exported history.</p></div><div className="ledger-count"><strong>{events.length}</strong><span>EVENTS IN THIS BROWSER</span></div></div>
     <div className="ledger-warning">LOCAL-ONLY PROTOTYPE · This ledger is stored in this browser, not on a server. It is not tamper-proof, is not shared with Montra, and is not an official listing record. Manually entered notes remain <b>Claimed</b>. Automated checks can verify only the narrow RPC observation they actually performed.</div>
