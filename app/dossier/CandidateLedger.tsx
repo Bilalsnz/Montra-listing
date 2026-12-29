@@ -32,6 +32,9 @@ function isEvent(value: unknown): value is EvidenceEvent {
     (item.action === "evidence_added" || item.action === "status_changed") &&
     typeof item.claim === "string" && typeof item.createdAt === "string" &&
     ["active", "disputed", "superseded"].includes(String(item.disposition)) &&
+    ["project_submission", "official_announcement", "public_api", "onchain", "manual_review"].includes(String(item.sourceType)) &&
+    typeof item.sourceUrl === "string" && typeof item.proves === "string" &&
+    (item.relatedEventId === undefined || typeof item.relatedEventId === "string") &&
     item.confidence === "claimed";
 }
 
@@ -43,7 +46,7 @@ export default function CandidateLedger() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [sourceType, setSourceType] = useState<EvidenceEvent["sourceType"]>("project_submission");
   const [proves, setProves] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState("");\n  const [selectedCandidate, setSelectedCandidate] = useState("all");
 
   useEffect(() => {
     try {
@@ -64,6 +67,17 @@ export default function CandidateLedger() {
   }, [events, ready]);
 
   const candidates = useMemo(() => [...new Set(events.map((event) => event.candidate))].sort(), [events]);
+  const latestDisposition = useMemo(() => {
+    const latest = new Map<string, EvidenceEvent["disposition"]>();
+    for (const event of events) {
+      if (event.action === "status_changed" && event.relatedEventId) latest.set(event.relatedEventId, event.disposition);
+    }
+    return latest;
+  }, [events]);
+  const visibleEvents = useMemo(
+    () => [...events].filter((event) => selectedCandidate === "all" || event.candidate === selectedCandidate).reverse(),
+    [events, selectedCandidate],
+  );
 
   function append(event: Omit<EvidenceEvent, "id" | "createdAt" | "confidence">) {
     setEvents((current) => [...current, {
@@ -90,7 +104,7 @@ export default function CandidateLedger() {
   }
 
   function changeStatus(event: EvidenceEvent, disposition: EvidenceEvent["disposition"]) {
-    if (event.action !== "evidence_added") return;
+    if (event.action !== "evidence_added" || latestDisposition.has(event.id)) return;
     append({
       candidate: event.candidate, action: "status_changed",
       claim: `Disposition changed to ${disposition} for evidence ${event.id}`,
@@ -139,8 +153,8 @@ export default function CandidateLedger() {
         [...events].reverse().map((event) => <article className="ledger-event" key={event.id}>
           <div className="ledger-event-top"><strong>{event.candidate}</strong><span>{new Date(event.createdAt).toLocaleString()}</span></div>
           <p>{event.claim}</p>
-          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>CLAIMED</b><span>{event.disposition.toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}
-          <div className="ledger-review-actions"><button type="button" onClick={() => changeStatus(event, "disputed")}>Append dispute</button><button type="button" onClick={() => changeStatus(event, "superseded")}>Mark superseded</button></div></>}
+          {event.action === "evidence_added" && <><div className="ledger-meta"><span>{sourceLabels[event.sourceType]}</span><b>CLAIMED</b><span>{(latestDisposition.get(event.id) ?? event.disposition).toUpperCase()}</span></div>{event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceUrl} ↗</a>}{event.proves && <small>Scope: {event.proves}</small>}
+          <div className="ledger-review-actions">{!latestDisposition.has(event.id) && <><button type="button" onClick={() => changeStatus(event, "disputed")}>Append dispute</button><button type="button" onClick={() => changeStatus(event, "superseded")}>Mark superseded</button></>}</div></>}
           {event.action === "status_changed" && <div className="ledger-meta"><span>LOCAL REVIEW EVENT</span><b>{event.disposition.toUpperCase()}</b>{event.relatedEventId && <span>Ref: {event.relatedEventId.slice(0, 8)}</span>}</div>}
         </article>)}
     </div>
