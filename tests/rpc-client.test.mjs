@@ -12,15 +12,23 @@ test("RPC transport passes a finite timeout signal and resolves valid JSON-RPC r
   assert.ok(captured instanceof AbortSignal);
 });
 test("forced RPC timeout rejects instead of hanging or returning a verification result", async () => {
-  await assert.rejects(
-    rpcCall("https://rpc.example", "eth_chainId", [], {
-      timeoutMs: 5,
-      fetchImpl: (_url, init) => new Promise((_resolve, reject) => {
-        init.signal.addEventListener("abort", () => reject(new DOMException("The operation timed out", "TimeoutError")), { once: true });
+  // Node 20 implements AbortSignal.timeout with an unref'ed timer. Keep the
+  // test process alive long enough for that timer to fire, just as a real
+  // in-flight network socket would keep the event loop alive in production.
+  const keepAlive = setTimeout(() => {}, 100);
+  try {
+    await assert.rejects(
+      rpcCall("https://rpc.example", "eth_chainId", [], {
+        timeoutMs: 5,
+        fetchImpl: (_url, init) => new Promise((_resolve, reject) => {
+          init.signal.addEventListener("abort", () => reject(new DOMException("The operation timed out", "TimeoutError")), { once: true });
+        }),
       }),
-    }),
-    /timed out|abort/i,
-  );
+      /timed out|abort/i,
+    );
+  } finally {
+    clearTimeout(keepAlive);
+  }
 });
 test("RPC HTTP, JSON-RPC and missing-result failures reject", async () => {
   await assert.rejects(rpcCall("https://rpc.example", "eth_chainId", [], { fetchImpl: async () => ({ ok: false, json: async () => ({}) }) }), /HTTP error/);
