@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number } };\ntype V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; limitations: string[] };\ntype EvidenceEvent = {
+type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number } };
+type V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; limitations: string[] };
+type EvidenceEvent = {
   id: string;
   candidate: string;
   action: "evidence_added" | "status_changed";
@@ -83,7 +85,8 @@ export default function CandidateLedger() {
   const [checkCandidate, setCheckCandidate] = useState("");
   const [checkNetwork, setCheckNetwork] = useState("elysium");
   const [checkAddress, setCheckAddress] = useState("");
-  const [checkBusy, setCheckBusy] = useState(false);\n  const [v4Busy, setV4Busy] = useState(false);
+  const [checkBusy, setCheckBusy] = useState(false);
+  const [v4Busy, setV4Busy] = useState(false);
 
   useEffect(() => {
     try {

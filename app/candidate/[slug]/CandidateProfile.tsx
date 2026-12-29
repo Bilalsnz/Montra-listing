@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 type Area = "project_identity" | "home_token" | "elysium_representation" | "bridge_route" | "inventory" | "market_maker" | "liquidity" | "trading_status" | "general";
-type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number } };\ntype V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; limitations: string[] };\ntype EvidenceEvent = {
+type V4Pool = { poolId: string; currency0: string; currency1: string; fee: number | null; tickSpacing: number | null; hooks: string | null; initializedAtBlock: string | null; liquidityChangeEvents: number; netLiquidityDeltaFromEvents: string; lastSwap: null | { blockNumber: string | null; transactionHash: string | null; amount0Raw: string; amount1Raw: string; activeLiquidityAtLastSwap: string; fee: number } };
+type V4Observation = { network: "Elysium"; chainId: 99901; address: string; poolManager: string; searchedFromBlock: string; searchedToBlock: string; checkedAt: string; poolCountDetected: number; resultsTruncated: boolean; pools: V4Pool[]; limitations: string[] };
+type EvidenceEvent = {
   id: string; candidate: string; action: "evidence_added" | "status_changed"; claim: string;
   sourceUrl: string; sourceType: "project_submission" | "official_announcement" | "public_api" | "onchain" | "manual_review";
   proves: string; disposition: "active" | "disputed" | "superseded"; confidence: "claimed" | "verified";
@@ -91,7 +93,10 @@ export default function CandidateProfile({ slug }: { slug: string }) {
   </main>;
 
   const evidenceItems = snapshot.events.filter((event) => event.action === "evidence_added");
-  const evidenceCount = evidenceItems.length;\n  const hasElysium = evidenceItems.some((event) => event.confidence === "verified" && event.verification?.method === "elysium_rpc" && event.verification.contractFound);\n  const hasV4Pool = evidenceItems.some((event) => event.confidence === "verified" && (event.v4?.poolCountDetected ?? 0) > 0);\n  const lifecycle = hasElysium && hasV4Pool ? "SEEDING" : evidenceCount > 0 ? "ARRIVING" : "UNKNOWN";
+  const evidenceCount = evidenceItems.length;
+  const hasElysium = evidenceItems.some((event) => event.confidence === "verified" && event.verification?.method === "elysium_rpc" && event.verification.contractFound);
+  const hasV4Pool = evidenceItems.some((event) => event.confidence === "verified" && (event.v4?.poolCountDetected ?? 0) > 0);
+  const lifecycle = hasElysium && hasV4Pool ? "SEEDING" : evidenceCount > 0 ? "ARRIVING" : "UNKNOWN";
   const verifiedCount = evidenceItems.filter((event) => event.confidence === "verified").length;
   const claimedCount = evidenceCount - verifiedCount;
   const totalActive = report.reduce((sum, item) => sum + item.active, 0);

@@ -15,7 +15,8 @@ This is an independent community project. It is not an official Montra product, 
 - Project dossier builder at `/dossier`, with shareable URL-fragment dossiers and downloadable Markdown export.
 - Read-only Elysium token check at `/api/verify/elysium-token`: verifies RPC chain ID 99901, contract bytecode, and available ERC-20 metadata.
 - Read-only home-chain token check at `/api/verify/home-token`: supports Ethereum, BNB Smart Chain, Arbitrum One, Polygon, and Base through fixed RPC allowlists; verifies expected chain ID, bytecode, and available ERC-20 metadata.
-- Bounded Uniswap v4 Elysium event check integrated into the local candidate ledger and shareable profiles as a historical market observation. It records searched block range, PoolManager, pool IDs, paired assets, fee, hooks, liquidity-event deltas and latest swap observations; it does not calculate TVL or certify usable depth.\n- Candidate watchlist recheck action re-runs previously recorded contract targets and reports successful/failed checks.
+- Bounded Uniswap v4 Elysium event check integrated into the local candidate ledger and shareable profiles as a historical market observation. It records searched block range, PoolManager, pool IDs, paired assets, fee, hooks, liquidity-event deltas and latest swap observations; it does not calculate TVL or certify usable depth.
+- Candidate watchlist recheck action re-runs previously recorded contract targets and reports successful/failed checks.
 - Typed listing-candidate, sourced-field, evidence, confidence, and verification-check domain models.
 - Local candidate evidence ledger at the bottom of `/dossier`, with append-style evidence notes, readiness-area tags, dispute/supersede events, candidate filtering, JSON export/import, and browser-local storage. The timeline derives each evidence item's current disposition from its latest review event.
 - Individual shareable candidate profiles at `/candidate/[slug]`, generated from a selected candidate in the ledger. Each URL contains a read-only snapshot of that candidate's evidence and local review history, grouped into readiness areas with an explicit evidence inventory and no automatic readiness score.
@@ -67,7 +68,11 @@ npm run dev
 10. [ ] Add independent source adapters and claim-specific reproducible checks before any evidence can be elevated beyond claimed.
 11. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
 
-## Lifecycle rules\n\nLifecycle labels are app-defined, not Montra status. Arriving means a candidate record exists. Seeding is shown only when the shared snapshot contains both a verified Elysium contract-bytecode observation and a verified Uniswap v4 pool-initialization observation. Open is deliberately not auto-assigned: a bounded event scan alone cannot establish current usable liquidity or a timestamped swap within the last seven days. Failed or missing checks remain unknown, not negative findings.\n\n## Bridge verification boundary
+## Lifecycle rules
+
+Lifecycle labels are app-defined, not Montra status. Arriving means a candidate record exists. Seeding is shown only when the shared snapshot contains both a verified Elysium contract-bytecode observation and a verified Uniswap v4 pool-initialization observation. Open is deliberately not auto-assigned: a bounded event scan alone cannot establish current usable liquidity or a timestamped swap within the last seven days. Failed or missing checks remain unknown, not negative findings.
+
+## Bridge verification boundary
 
 Montra's public Listings documentation describes possible bridge routes and representation models (including lock-and-mint and burn-and-mint). It does not publish a universal mapping for every candidate token. The app therefore does not infer a bridge route or token equivalence from matching metadata. Candidate-specific mappings remain **Not independently established** unless an authoritative route-specific source and origin/destination evidence are available. Reference: https://montralaunch.com/docs/listings
 
