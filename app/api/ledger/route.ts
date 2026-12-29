@@ -78,7 +78,7 @@ export async function GET() {
   if (!config()) return NextResponse.json({ error: "Shared ledger storage is not configured yet.", configured: false }, { status: 503 });
   try {
     const { events, sha } = await readLedger();
-    return NextResponse.json({ events, revision: sha, configured: true }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ events, revision: sha ?? "", configured: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Ledger read failed." }, { status: 502 });
   }
@@ -95,7 +95,7 @@ export async function PUT(request: NextRequest) {
 
   try {
     const current = await readLedger();
-    if (body.revision !== current.sha) return NextResponse.json({ error: "Ledger changed on the server. Refresh before saving to avoid overwriting another update.", conflict: true, events: current.events, revision: current.sha }, { status: 409 });
+    if (String(body.revision ?? "") !== String(current.sha ?? "")) return NextResponse.json({ error: "Ledger changed on the server. Refresh before saving to avoid overwriting another update.", conflict: true, events: current.events, revision: current.sha }, { status: 409 });
     const content = Buffer.from(serialized, "utf8").toString("base64");
     const result = await githubRequest(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${PATH}`, {
       method: "PUT",
