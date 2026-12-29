@@ -66,6 +66,10 @@ npm run dev
 10. [ ] Add independent source adapters and claim-specific reproducible checks before any evidence can be elevated beyond claimed.
 11. [ ] Add server-side candidate persistence, moderation, and alerts only after selecting a secure, no-cost storage and abuse-control design.
 
+## Uniswap v4 deployment reference
+
+Uniswap's official deployment documentation lists Elysium (chain ID 99901) PoolManager `0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1`, PositionManager `0x1d1C51b9d07fD27d36412A2b66CC23D19Eb3E518`, and StateView `0x27eD73aE0652fdCf71d6793412A7525f32bE9dfE`. These are reference addresses only; this repository does not yet monitor v4 pool initialization, liquidity changes, or swaps. A pool's existence would not prove token identity, active liquidity, or usable market depth. Source: https://developers.uniswap.org/docs/protocols/v4/deployments
+
 ## Stack
 
 Next.js 15, React 19, TypeScript, custom CSS.
