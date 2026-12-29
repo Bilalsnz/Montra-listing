@@ -180,6 +180,21 @@ export default function CandidateLedger() {
       const claimText = contractFound
         ? `Contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at block ${verification.blockNumber} (${verification.blockHash}).`
         : `No contract bytecode was returned at ${address} on ${network} (chain ID ${chainId}) at block ${verification.blockNumber} (${verification.blockHash}).`;
+      const previous = [...events].reverse().find((item) => item.action === "evidence_added" &&
+        item.candidate === name && item.verification?.chainId === chainId &&
+        item.verification.address.toLowerCase() === address.toLowerCase());
+      let comparison = "First observation for this candidate, chain, and address.";
+      if (previous?.verification) {
+        const before = previous.verification;
+        const same = before.contractFound === contractFound &&
+          before.symbol === verification.symbol && before.decimals === verification.decimals &&
+          before.totalSupplyRaw === verification.totalSupplyRaw &&
+          before.proxy?.implementation === verification.proxy?.implementation &&
+          before.proxy?.admin === verification.proxy?.admin && before.proxy?.beacon === verification.proxy?.beacon;
+        comparison = same
+          ? "Re-run comparison: MATCHES the previous recorded contract and metadata observation (at different pinned blocks)."
+          : "Re-run comparison: CHANGED from the previous recorded contract or metadata observation. Review both timestamps and block hashes.";
+      }
       const scope = "This RPC observation supports only whether bytecode was returned for this exact address on this chain at check time. Any returned ERC-20 metadata calls are recorded separately. It is pinned to one block and does not establish token ownership, home/Elysium equivalence, bridge backing, registry membership, Montra approval, liquidity, or trading status.";
       setEvents((current) => [...current, {
         id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `ev-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -190,7 +205,7 @@ export default function CandidateLedger() {
         createdAt: new Date().toISOString(), verification,
       }]);
       setCheckCandidate(name);
-      setMessage("A timestamped, scope-limited RPC observation was appended as Verified. This verifies only the recorded contract-read result, not the wider project or listing claim.");
+      setMessage(`A timestamped, scope-limited RPC observation was appended. ${comparison} This verifies only the recorded contract-read result, not the wider project or listing claim.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Public contract check failed.");
     } finally { setCheckBusy(false); }
