@@ -19,6 +19,14 @@ type EvidenceEvent = {
 };
 
 const STORAGE_KEY = "montra-listings:evidence-ledger:v1";
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const MAX_EVENTS = 5000;
+function validSourceUrl(value: string) {
+  if (value === "") return true;
+  if (value.length > 2048) return false;
+  try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; }
+  catch { return false; }
+}
 const sourceLabels: Record<EvidenceEvent["sourceType"], string> = {
   project_submission: "Project submission",
   official_announcement: "Official public announcement",
@@ -30,13 +38,13 @@ const sourceLabels: Record<EvidenceEvent["sourceType"], string> = {
 function isEvent(value: unknown): value is EvidenceEvent {
   if (!value || typeof value !== "object") return false;
   const item = value as Partial<EvidenceEvent>;
-  const baseValid = typeof item.id === "string" && typeof item.candidate === "string" &&
+  const baseValid = typeof item.id === "string" && item.id.length <= 128 && typeof item.candidate === "string" && item.candidate.length > 0 && item.candidate.length <= 120 &&
     (item.action === "evidence_added" || item.action === "status_changed") &&
-    typeof item.claim === "string" && typeof item.createdAt === "string" &&
+    typeof item.claim === "string" && item.claim.length <= 2000 && typeof item.createdAt === "string" && !Number.isNaN(Date.parse(item.createdAt)) &&
     ["active", "disputed", "superseded"].includes(String(item.disposition)) &&
     ["project_submission", "official_announcement", "public_api", "onchain", "manual_review"].includes(String(item.sourceType)) &&
-    typeof item.sourceUrl === "string" && (item.sourceUrl === "" || /^https:\/\//i.test(item.sourceUrl)) &&
-    typeof item.proves === "string" &&
+    typeof item.sourceUrl === "string" && validSourceUrl(item.sourceUrl) &&
+    typeof item.proves === "string" && item.proves.length <= 2000 &&
     (item.relatedEventId === undefined || typeof item.relatedEventId === "string");
   if (!baseValid) return false;
   if (item.confidence === "claimed") return true;
@@ -48,7 +56,7 @@ function isEvent(value: unknown): value is EvidenceEvent {
       typeof v.checkedAt !== "string" || Number.isNaN(Date.parse(v.checkedAt)) ||
       (v.symbol !== null && typeof v.symbol !== "string") ||
       (v.decimals !== null && !Number.isInteger(v.decimals)) ||
-      (v.totalSupplyRaw !== null && typeof v.totalSupplyRaw !== "string") ||
+      (v.totalSupplyRaw !== null && (typeof v.totalSupplyRaw !== "string" || !/^\\d+$/.test(v.totalSupplyRaw))) ||
       (v.blockNumber !== undefined && !/^0x[0-9a-f]+$/i.test(v.blockNumber)) ||
       (v.blockHash !== undefined && !/^0x[0-9a-f]{64}$/i.test(v.blockHash)) ||
       (v.dataSource !== undefined && typeof v.dataSource !== "string")) return false;
@@ -246,8 +254,10 @@ export default function CandidateLedger() {
   async function importLedger(file?: File) {
     if (!file) return;
     try {
+      if (file.size > MAX_IMPORT_BYTES) throw new Error("Ledger file is too large (maximum 2 MB).");
       const parsed = JSON.parse(await file.text());
       if (parsed?.format !== "montra-listings-evidence-ledger" || parsed?.version !== 1 || !Array.isArray(parsed.events)) throw new Error("Unsupported ledger format.");
+      if (parsed.events.length > MAX_EVENTS) throw new Error("Ledger contains too many events (maximum 5,000).");
       const imported = (parsed.events.filter(isEvent) as EvidenceEvent[]).map((item) => item.confidence === "verified" ? { ...item, confidence: "claimed" as const } : item);
       setEvents((current) => {
         const ids = new Set(current.map((item) => item.id));
