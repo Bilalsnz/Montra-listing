@@ -7,8 +7,9 @@ type Area = "project_identity" | "home_token" | "elysium_representation" | "brid
 type EvidenceEvent = {
   id: string; candidate: string; action: "evidence_added" | "status_changed"; claim: string;
   sourceUrl: string; sourceType: "project_submission" | "official_announcement" | "public_api" | "onchain" | "manual_review";
-  proves: string; disposition: "active" | "disputed" | "superseded"; confidence: "claimed";
+  proves: string; disposition: "active" | "disputed" | "superseded"; confidence: "claimed" | "verified";
   createdAt: string; relatedEventId?: string; area?: Area;
+  verification?: { method: "elysium_rpc" | "home_chain_rpc"; network: string; chainId: number; address: string; contractFound: boolean; checkedAt: string; symbol: string | null; decimals: number | null; totalSupplyRaw: string | null };
 };
 type Snapshot = { format: "montra-listings-candidate-profile"; version: 1; candidate: string; createdAt: string; events: EvidenceEvent[] };
 
