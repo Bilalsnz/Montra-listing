@@ -70,7 +70,7 @@ npm run dev
 
 ## Lifecycle rules
 
-Lifecycle labels are app-defined, not Montra status. Arriving means a candidate record exists. Seeding is shown only when the shared snapshot contains both a verified Elysium contract-bytecode observation and a verified Uniswap v4 pool-initialization observation. Open is deliberately not auto-assigned: a bounded event scan alone cannot establish current usable liquidity or a timestamped swap within the last seven days. Failed or missing checks remain unknown, not negative findings.
+Lifecycle labels are app-defined, not Montra status. Arriving means a candidate record exists. Seeding is shown only when a verified Elysium contract and v4 pool are observed and StateView confirms non-zero current active liquidity. Open additionally requires a complete seven-day event window and a block-timestamped swap within that window. If RPC, StateView, timestamp coverage, or the seven-day window cannot be established, lifecycle is Unknown. These are app-defined research labels, not Montra status. Failed or missing checks remain unknown, not negative findings.
 
 ## Bridge verification boundary
 
