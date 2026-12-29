@@ -50,3 +50,17 @@ Checked at 2026-12-29T10:11:57Z against `https://rpc.elysium.kinetiq.xyz` using 
 - `eth_getLogs`: Initialize-topic query across the latest 10 blocks returned a valid empty array.
 
 The endpoint returned HTTP 403 to requests without a User-Agent and HTTP 200 when a User-Agent was supplied. The application RPC clients now send `MontraListings/1.0`. These checks validate RPC connectivity, chain identity, deployed contract bytecode, StateView ABI access, block reads, and log-query response shape; they do not prove any candidate token mapping or pool liquidity.
+
+
+## Live multi-provider Elysium integration (29 December 2026)
+
+Read-only JSON-RPC POST checks with `User-Agent: MontraListings/1.0`:
+
+- `https://rpc.elysium.kinetiq.xyz`, `https://triport.io/public/elysium`, and `https://elysium.drpc.org` all returned chain ID `0x1863d` (99901), current block numbers, PoolManager bytecode (24,009 bytes), and StateView bytecode (3,531 bytes).
+- All three providers returned the same StateView `getLiquidity(bytes32)` value for live pool `0x809bbd00c2e28a2e57be21a727eb61f8a87b9e903bba94dc402e366b3b30bd20`: `241272507257652905665246` raw active-liquidity units. Its currencies are native HYPE (zero address) and token `0x4a72aebf5c09f29b64cbf7506ca80c5e1c29cccc`.
+- The app's production-built `/api/verify/uniswap-v4` route returned that pool for the token, including a timestamped swap, fee 0, tick spacing 200, one observed liquidity-change event, and a complete StateView read. Correct signed event decoding returned amount0 `-13067493071897847` and amount1 `224429077633551017445641` raw units. This is a market-data observation only, not bridge backing, Montra listing status, or a token-denominated depth calculation.
+- The same route returned a successful empty result (`poolCountDetected: 0`, no error) for the no-pool control address `0x000000000000000000000000000000000000dEaD`.
+- The Elysium token verifier independently returned bytecode present, symbol `XDC`, and 18 decimals for the observed token contract.
+- The Montra-documented host `https://rpc.montraxyz.com` returned HTTP 405 to JSON-RPC POST requests and was not selected as the default. The Kinetiq endpoint remains the app default; the other two providers were used as independent cross-checks, not automatic failover.
+
+The endpoint's bounded scan covers at most 10,000 blocks. The measured range was not a complete seven-day history, so `windowComplete` remained false. A recent block-timestamped swap can support Open; absence of a recent swap cannot support Seeding without separately established complete seven-day coverage.
